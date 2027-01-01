@@ -62,3 +62,22 @@ def test_https_csrf(settings, staff):
         )
         if path == "/login/":
             assert client.cookies["sessionid"]["secure"]
+
+
+def test_production_requires_secret_and_host():
+    import os
+    import secrets
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DJANGO_")}
+    env.update(DJANGO_ENV="production", DJANGO_ALLOWED_HOSTS="example.org")
+
+    def check():
+        return subprocess.run([sys.executable, "manage.py", "check"], env=env, capture_output=True)
+
+    assert b"DJANGO_SECRET_KEY" in check().stderr
+    env.update(DJANGO_SECRET_KEY=secrets.token_hex(32), DJANGO_ALLOWED_HOSTS="*")
+    assert b"exact production host" in check().stderr
+    env.update(DJANGO_ALLOWED_HOSTS="example.org")
+    assert check().returncode == 0

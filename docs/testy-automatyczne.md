@@ -63,3 +63,16 @@ w [instrukcji kontenera](kontener.md#kontrola-podatności-obrazu).
 `tests/test_web.py` sprawdza publiczny plan i dostępność sal, filtrowanie,
 tworzenie i usuwanie terminów oraz wycofanie kolidującej edycji.
 Obejmuje też uprawnienia administratora, ochronę CSRF i metodę wylogowania.
+
+## Gotowość produkcyjna i odtworzenie
+
+`tests/test_production.py` sprawdza profil produkcyjny, limit logowania, HTTPS,
+CSRF, blokadę zapisów i gotowość. `tests/test_deploy.py` symuluje kolejkę
+wdrożeń i sprawdza odtworzenie rzeczywistej tymczasowej bazy SQLite.
+
+Po pobraniu poprzedniego obrazu i zbudowaniu nowego wykonaj
+`infra/deploy/rehearse.sh "$OLD_IMAGE" "$NEW_IMAGE"`. Skrypt zakłada poprzedni
+zestaw demonstracyjny z 12 zajęciami. Używa osobnego wolumenu i portu na
+loopback. Po migracji wymusza uszkodzenie testowej bazy, przywraca kopię,
+sprawdza poprzedni obraz i ponownie uruchamia nowy obraz z profilem produkcyjnym.
+Żądania lokalne symulują nagłówki za proxy. Publiczny TLS wymaga odrębnej próby.

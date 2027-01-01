@@ -202,3 +202,36 @@ def test_room_prefill_and_parallel_week(payload, staff):
     assert client.get("/?view=week").content.decode().count('class="lesson"') == 2
     assert "Brak zajęć" in client.get("/?view=week&weekday=2").content.decode()
     assert "kolizja" in client.post("/classes/new/", query).content.decode()
+
+
+def test_management_lock_and_delete(staff):
+    from unittest.mock import patch
+
+    from django.db import OperationalError
+
+    client = Client()
+    client.force_login(staff)
+    url = "/manage/rooms/"
+    with patch("timetable.web.save_resource", side_effect=OperationalError("database is locked")):
+        response = client.post(url + "new/", {"name": "301"})
+        assert "Baza jest zajęta" in response.content.decode()
+    assert not Room.objects.exists()
+    room = Room.objects.create(name="301")
+    assert client.post(f"{url}{room.pk}/delete/").url == url
+    assert not Room.objects.exists()
+
+
+def test_move_to_another_semester(payload, staff):
+    from timetable.models import Semester
+
+    original = create_session(payload)
+    other = Semester.objects.create(name="Lato", start_date="2027-03-01", end_date="2027-06-30")
+    client = Client()
+    client.force_login(staff)
+    response = client.post(
+        f"/classes/{original.pk}/edit/?semester=1&weekday=1&view=week",
+        {**payload, "semester": other.pk},
+    )
+    assert response.url == f"/?semester={other.pk}&weekday=1&view=week&saved=1"
+    original.refresh_from_db()
+    assert original.semester_id == other.pk

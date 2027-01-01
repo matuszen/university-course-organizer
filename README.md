@@ -96,3 +96,9 @@ jeżeli nazwa jest wolna. Przed wdrożeniem usuń dostęp starego konta
 demonstracyjnego i unieważnij jego token. Używaj odrębnego administratora.
 Publiczne API ujawnia adresy e-mail prowadzących. Do prezentacji używaj
 fikcyjnych danych. Uzgodnij zakres odczytu przed importem danych uczelni.
+
+## Wdrożenie i odbiór
+
+[Instrukcja GitHub Deploy na Mikrusie](docs/wdrozenie.md) opisuje profil
+`DJANGO_ENV=production`, proxy, publikację według SHA, kopie i odzyskiwanie.
+[Protokół odbioru](docs/odbior.md) zawiera wyniki prób i zrzuty widoków.

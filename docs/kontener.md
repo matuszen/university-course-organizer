@@ -139,15 +139,15 @@ jej schematu z wykonanymi migracjami.
 
 CI publikuje obraz po udanych testach, skanie podatności i próbie uruchomienia
 na gałęzi `main`.
-Dla konkretnego wydania wybierz tag równy pełnemu SHA commita.
+Ustaw zmienną `SHA` na pełny identyfikator opublikowanego commita.
 
 ```sh
-docker pull ghcr.io/matuszen/university-course-organizer:latest
+docker pull "ghcr.io/matuszen/university-course-organizer:${SHA}"
 ```
 
 Aby uruchomić opublikowany obraz, w poleceniu `docker run` zastąp końcowe
-`course-organizer:local` przez `ghcr.io/matuszen/university-course-organizer:latest`
-lub tag SHA. W przypadku prywatnego pakietu wymagane jest wcześniejsze zalogowanie
+`course-organizer:local` przez `ghcr.io/matuszen/university-course-organizer:${SHA}`
+z tagiem SHA. W przypadku prywatnego pakietu wymagane jest wcześniejsze zalogowanie
 do GHCR kontem mającym prawo odczytu pakietu.
 
 ## Diagnostyka
@@ -181,3 +181,13 @@ Raport przypisany do bazowego obrazu opisuje jego oryginalne warstwy.
 Wynik gotowej aplikacji uwzględnia aktualizacje wykonane w Dockerfile i zależności
 z `uv.lock`. Aktualny wynik należy sprawdzać po przebudowaniu obrazu.
 [Dokumentacja skanowania obrazów](https://trivy.dev/docs/latest/target/container_image/)
+
+## Profil publiczny
+
+Instrukcja uruchomienia powyżej dotyczy lokalnego HTTP. W produkcji zastosuj
+[procedurę wdrożenia, kopii i wycofania](wdrozenie.md). Obraz zbiera lokalne
+style podczas budowy. Przy starcie po migracjach polecenie `check_accounts`
+blokuje produkcyjny start z aktywnym kontem o dawnych danych demonstracyjnych.
+`seed_demo` nie tworzy kont. Odczyt tabeli semestrów sprawdzisz przez
+`/healthz/`. Sprawdź również `/`, `/static/uco/plan.css`,
+`/static/uco/bootstrap.min.css` i `/api/v1/semesters/`.

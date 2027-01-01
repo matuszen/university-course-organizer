@@ -2,7 +2,7 @@
 
 Punktem odniesienia są opis „System zarządzania planem zajęć z kontrolą kolizji
 i dostępności sal” (Nowak_Zawodzinski.pdf), [specyfikacja](specyfikacja.md)
-i kod z rewizji `8aab43d`. Poniższe etapy są propozycją prac.
+i kod z rewizji `8aab43d`. To stan sprzed implementacji. Wyniki opisuje [protokół odbioru](odbior.md).
 Publiczny odczyt przyjmujemy zgodnie ze specyfikacją. PDF nie wymaga logowania
 do przeglądania planu ani osobnego panelu studenta.
 
