@@ -132,3 +132,10 @@ Jeśli docelowy magazyn zdalny nie jest jeszcze dostępny, można użyć
 osobnego lokalnego repozytorium restic w `/var/lib/uco/restic` z kluczem
 poza katalogiem danych. Taka kopia nie chroni przed utratą VPS. Po uzgodnieniu
 magazynu zdalnego skonfiguruj go zgodnie z poprzednią sekcją i powtórz próbę.
+
+Panel Mikrusa pobiera pojedynczy commit bez lokalnej gałęzi (detached HEAD).
+Skrypt dopuszcza ten stan i lokalne `main` po porównaniu SHA z aktualną
+referencją `refs/heads/main` przez HTTPS na GitHubie. Wymaga to dostępu
+do publicznego repozytorium z VPS. Inna gałąź lub niezgodny SHA blokuje
+wdrożenie. W przypadku błędu sprawdź różnicę między `git -C /opt/uco-src
+rev-parse HEAD` a `git ls-remote https://github.com/matuszen/university-course-organizer.git refs/heads/main`.

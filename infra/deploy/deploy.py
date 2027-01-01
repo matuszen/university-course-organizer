@@ -52,11 +52,22 @@ def read(path):
 
 
 def head():
-    if run("git", "-C", SRC, "branch", "--show-current") != "main":
+    if run("git", "-C", SRC, "branch", "--show-current") not in ("main", ""):
         raise RuntimeError("Only main can be deployed")
     sha = run("git", "-C", SRC, "rev-parse", "HEAD")
     if not re.fullmatch("[0-9a-f]{40}", sha):
         raise RuntimeError("Invalid commit")
+    # Panel Mikrusa pobiera pojedynczy commit bez lokalnej gałęzi.
+    remote = run(
+        "git",
+        "ls-remote",
+        "--exit-code",
+        "https://github.com/matuszen/university-course-organizer.git",
+        "refs/heads/main",
+        timeout=15,
+    )
+    if remote.split() != [sha, "refs/heads/main"]:
+        raise RuntimeError("Checkout does not match GitHub main")
     return sha
 
 

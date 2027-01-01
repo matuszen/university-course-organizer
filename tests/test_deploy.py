@@ -118,3 +118,23 @@ def test_probe_identifies_application(monkeypatch):
     assert len(urls) == 10
     assert "https://example.org/healthz/" in urls
     assert "http://127.0.0.1:18240/healthz/" in urls
+
+
+@pytest.mark.parametrize("branch", ["", "main"])
+def test_panel_checkout_requires_github_main(monkeypatch, branch):
+    sha = "a" * 40
+    remote = Mock(
+        side_effect=[
+            branch,
+            sha,
+            f"{sha}\trefs/heads/main",
+            branch,
+            "b" * 40,
+            f"{sha}\trefs/heads/main",
+        ]
+    )
+    monkeypatch.setattr(deploy, "run", remote)
+    assert deploy.head() == sha
+    assert remote.call_args.args[-1] == "refs/heads/main"
+    with pytest.raises(RuntimeError, match="GitHub main"):
+        deploy.head()
