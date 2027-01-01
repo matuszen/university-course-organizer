@@ -5,5 +5,5 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-TimeoutStartSec=15min
+TimeoutStartSec=45min
 ExecStart=/usr/local/lib/uco/deploy.sh --apply
