@@ -24,6 +24,7 @@ router.register("classes", ClassSessionViewSet)
 urlpatterns = [
     path("", web.plan, name="plan"),
     path("rooms/available/", web.rooms, name="available-rooms"),
+    path("classes/<int:pk>/", web.detail, name="class-detail"),
     path("classes/new/", web.edit, name="class-create"),
     path("classes/<int:pk>/edit/", web.edit, name="class-edit"),
     path("classes/<int:pk>/delete/", web.delete, name="class-delete"),

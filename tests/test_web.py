@@ -96,3 +96,32 @@ def test_active_navigation_and_24_hour_fields():
     assert 'aria-current="page" href="/rooms/available/"' in rooms
     assert 'placeholder="HH:MM"' in rooms
     assert 'type="time"' not in rooms
+
+
+def test_detail_and_filter_navigation(payload, staff):
+    session = create_session(payload)
+    client = Client()
+    url = f"/classes/{session.pk}/"
+    query = "?semester=999&weekday=1&group=1&next=https://example.org"
+    response = client.get(url + query)
+    assert response.status_code == 200
+    assert "Bazy danych" in response.content.decode()
+    assert "example.org" not in response.content.decode()
+    assert client.get("/classes/999/").status_code == 404
+    client.force_login(staff)
+    for suffix in ("", query):
+        form = client.get(url + "edit/" + suffix).context["form"]
+        assert form["semester"].value() == session.semester_id
+    target = client.post(url + "edit/" + query, payload).url
+    assert f"semester={session.semester_id}" in target
+    assert "weekday=1&group=1" in target and "next" not in target
+    assert "weekday=1&group=1" in client.post(url + "delete/" + query).url
+
+
+def test_window_only_validates_on_search(payload):
+    query = {"semester": payload["semester"], "weekday": 2}
+    client = Client()
+    form = client.get("/rooms/available/", query).context["form"]
+    assert not form.is_bound and form["weekday"].value() == "2"
+    form = client.get("/rooms/available/", {**query, "search": 1}).context["form"]
+    assert "start_time" in form.errors

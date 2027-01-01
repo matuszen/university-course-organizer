@@ -1,0 +1,17 @@
+{% extends 'timetable/base.html' %}
+{% block content %}
+<a href="{{ back }}">← Wróć do planu</a>
+<article class="card card-body mt-3">
+<h1>{{ session.subject.name }}</h1>
+<p><strong>{{ day }} · {{ session.start_time|time:'H:i' }}–{{ session.end_time|time:'H:i' }}</strong></p>
+<p>Sala {{ session.room.name }} · Grupa {{ session.group.name }}</p>
+<p>Prowadzący – {{ session.lecturer.first_name }} {{ session.lecturer.last_name }}</p>
+<p>{{ session.semester.name }} · {{ session.semester.start_date|date:'d.m.Y' }}–{{ session.semester.end_date|date:'d.m.Y' }}</p>
+<div class="d-flex flex-wrap gap-3">
+<a href="{% url 'available-rooms' %}?{{ window }}">Sprawdź inne sale</a>
+{% if user.is_staff %}
+<a href="{% url 'class-edit' session.pk %}?{{ query }}">Edytuj</a>
+<a href="{% url 'class-delete' session.pk %}?{{ query }}">Usuń</a>
+{% endif %}
+</div></article>
+{% endblock %}

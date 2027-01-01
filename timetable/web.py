@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django import forms
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import PermissionDenied
@@ -127,6 +129,37 @@ def errors(form, detail):
         form.add_error(None, str(detail))
 
 
+def filter_params(params):
+    return {key: params[key] for key in FilterForm.base_fields if key in params}
+
+
+def plan_url(request, **changes):
+    return reverse("plan") + "?" + urlencode({**filter_params(request.GET), **changes})
+
+
+def detail(request, pk):
+    session = get_object_or_404(ClassSession, pk=pk)
+    window = urlencode(
+        {
+            "semester": session.semester_id,
+            "weekday": session.weekday,
+            "start_time": session.start_time.strftime("%H:%M"),
+            "end_time": session.end_time.strftime("%H:%M"),
+        }
+    )
+    return render(
+        request,
+        "timetable/detail.html",
+        {
+            "session": session,
+            "day": dict(DAYS)[session.weekday],
+            "window": window,
+            "query": urlencode(filter_params(request.GET)),
+            "back": plan_url(request),
+        },
+    )
+
+
 def plan(request):
     params = request.GET.copy()
     if "semester" not in params:
@@ -152,7 +185,7 @@ def plan(request):
             "sessions": sessions,
             "days": DAYS,
             "has_semesters": Semester.objects.exists(),
-            "query": params.urlencode(),
+            "query": urlencode(filter_params(params)),
             "semester_id": params.get("semester", ""),
             "saved": request.GET.get("saved") == "1",
         },
@@ -160,7 +193,8 @@ def plan(request):
 
 
 def rooms(request):
-    form = WindowForm(request.GET or None)
+    submitted = any(k in request.GET for k in ("search", "start_time", "end_time"))
+    form = WindowForm(request.GET if submitted else None, initial=filter_params(request.GET))
     result = None
     if form.is_bound and form.is_valid():
         serializer = TimeWindowSerializer(data=request.GET)
@@ -179,11 +213,11 @@ def staff_access(user):
 
 @user_passes_test(staff_access)
 def edit(request, pk=None):
-    instance = get_object_or_404(ClassSession, pk=pk) if pk else None
+    instance = get_object_or_404(ClassSession, pk=pk) if pk is not None else None
     form = SessionForm(
         request.POST if request.method == "POST" else None,
         instance=instance,
-        initial={"semester": request.GET.get("semester")},
+        initial=None if instance else filter_params(request.GET),
     )
     if request.method == "POST" and form.is_valid():
         serializer = ClassSessionSerializer(instance=instance, data=request.POST)
@@ -191,7 +225,7 @@ def edit(request, pk=None):
             serializer.is_valid(raise_exception=True)
             with transaction.atomic():
                 saved = save_resource(serializer)
-            return HttpResponseRedirect(f"{reverse('plan')}?semester={saved.semester_id}&saved=1")
+            return HttpResponseRedirect(plan_url(request, semester=saved.semester_id, saved=1))
         except APIException as exc:
             errors(form, exc.detail)
         except OperationalError as exc:
@@ -214,6 +248,7 @@ def edit(request, pk=None):
         "timetable/edit.html",
         {
             "form": style(form),
+            "back": plan_url(request),
             "editing": pk is not None,
             "missing": missing,
         },
@@ -226,5 +261,7 @@ def delete(request, pk):
     if request.method == "POST":
         semester_id = session.semester_id
         session.delete()
-        return HttpResponseRedirect(f"{reverse('plan')}?semester={semester_id}&saved=1")
-    return render(request, "timetable/delete.html", {"session": session})
+        return HttpResponseRedirect(
+            plan_url(request, semester=request.GET.get("semester", semester_id), saved=1)
+        )
+    return render(request, "timetable/delete.html", {"session": session, "back": plan_url(request)})
