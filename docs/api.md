@@ -90,3 +90,11 @@ zawierają `detail`. Przykład kolizji z terminem o ID 7.
 
 `resource` przyjmuje `room`, `lecturer` lub `group`. Lista może wskazać kilka
 zasobów. Przy usuwaniu używanego rekordu odpowiedź ma samo pole `detail`.
+
+## Dostępność i ograniczenia
+
+POST na `/login/` i `/api/v1/auth/token/` ma wspólny limit 10 prób z adresu IP
+na minutę zegarową. Kolejne żądania zwracają 429 z nagłówkiem `Retry-After: 60`.
+Podczas wdrożenia operacje zapisu mogą zwrócić 503. Publiczne `GET /healthz/`
+sprawdza odczyt tabeli semestrów i zwraca 200 lub 503 bez szczegółów awarii.
+Publiczna lista prowadzących obejmuje e-maile. Stosuj dane fikcyjne.

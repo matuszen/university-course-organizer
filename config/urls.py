@@ -3,7 +3,7 @@ from django.urls import include, path
 from rest_framework.authtoken.views import obtain_auth_token
 from rest_framework.routers import DefaultRouter
 
-from timetable import web
+from timetable import guard, web
 from timetable.views import (
     ClassSessionViewSet,
     GroupViewSet,
@@ -22,6 +22,7 @@ router.register("groups", GroupViewSet)
 router.register("classes", ClassSessionViewSet)
 
 urlpatterns = [
+    path("healthz/", guard.health, name="health"),
     path("manage/", web.manage, name="manage"),
     path("manage/<slug:kind>/", web.manage, name="manage-list"),
     path("manage/<slug:kind>/new/", web.manage, {"action": "new"}, name="manage-new"),

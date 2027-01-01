@@ -82,14 +82,17 @@ Strona główna `/` pokazuje plan z filtrami semestru, dnia, grupy i prowadzące
 Adres z filtrami można skopiować i udostępnić. Widok `/rooms/available/` wyszukuje
 wolne sale w wybranym terminie.
 
-Pod `/login/` zaloguj się istniejącym kontem administratora (`is_staff`).
-Po zalogowaniu można dodawać, edytować i usuwać terminy zajęć. Semestry,
-przedmioty, prowadzących, grupy i sale przygotuj przez API albo `seed_demo`.
-Logowanie w przeglądarce korzysta z sesji Django. API korzysta z tokenów.
-Bootstrap 5.3.3 jest ładowany z CDN i wymaga dostępu do internetu do wyświetlenia stylów.
+Na telefonie filtry można rozwinąć. Przełącznik Lista / Tydzień zmienia układ
+wyników. Kliknięcie nazwy otwiera szczegóły i wyszukiwanie innych sal.
+Bootstrap 5.3.8 i własne style są dostarczane lokalnie przez WhiteNoise.
 
-Polecenie `seed_demo` tworzy demonstracyjne konto administratora z loginem `admin`
-i hasłem `admin`. Istniejące konto o tym loginie zachowuje hasło i uprawnienia.
-Dane służą do lokalnej demonstracji. Starsza grupa demonstracyjna I2 zostaje
-przemianowana na ABiBD1, jeśli ta nazwa jest wolna, z zachowaniem przypisanych zajęć.
-Pola godzin przyjmują format 24-godzinny `HH:MM`, np. `14:30`.
+Konto zwykłe i gość mają dostęp do odczytu. Administrator (`is_staff`) po
+zalogowaniu pod `/login/` uzupełnia pięć kategorii w `/manage/`, a następnie
+dodaje, edytuje i usuwa zajęcia. Pola godzin przyjmują format 24-godzinny
+`HH:MM`. Sesja przeglądarki i token API to osobne sposoby uwierzytelniania.
+
+`seed_demo` importuje tylko dane planu. Dawna grupa I2 staje się ABiBD1,
+jeżeli nazwa jest wolna. Przed wdrożeniem usuń dostęp starego konta
+demonstracyjnego i unieważnij jego token. Używaj odrębnego administratora.
+Publiczne API ujawnia adresy e-mail prowadzących. Do prezentacji używaj
+fikcyjnych danych. Uzgodnij zakres odczytu przed importem danych uczelni.

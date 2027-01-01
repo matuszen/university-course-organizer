@@ -71,3 +71,9 @@ class ClassSession(models.Model):
             ),
         ]
         indexes = [models.Index(fields=["weekday", "start_time", "end_time"])]
+
+
+class LoginWindow(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    minute = models.PositiveBigIntegerField(db_index=True)
+    count = models.PositiveSmallIntegerField(default=0)

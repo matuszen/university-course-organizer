@@ -71,12 +71,10 @@ def test_seed_handles_data_created_before_sql_script():
     assert ClassSession.objects.filter(pk=existing.pk, group__name="ABiBD1").exists()
 
 
-def test_demo_admin_is_created_and_preserved(django_user_model):
+def test_demo_preserves_accounts(django_user_model):
     call_command("seed_demo")
-    user = django_user_model.objects.get(username="admin")
-    assert user.is_staff and user.check_password("admin")
-    user.set_password("changed-password")
-    user.save()
+    assert not django_user_model.objects.exists()
+    user = django_user_model.objects.create_user("admin", password="changed-password")
     call_command("seed_demo")
     user.refresh_from_db()
-    assert user.check_password("changed-password")
+    assert user.check_password("changed-password") and not user.is_staff
