@@ -20,7 +20,7 @@ oczekiwanie na blokadę przy równoległych zapisach.
 ```sh
 uv run pytest tests/test_api.py -k conflict -v
 uv run pytest tests/test_api.py -k concurrent -v
-uv run pytest tests/test_demo.py -v
+uv run pytest tests/test_organizer.py -v
 ```
 
 Testy API sprawdzają publiczny odczyt, pobieranie tokenu, odmowę zapisu dla konta
@@ -33,10 +33,18 @@ Zmiana dat powodująca kolizję ma pozostawić poprzednie dane. Test współbie�
 wysyła dwie rezerwacje z osobnych połączeń. Oczekiwany wynik to jedno `201`, jedno
 `409` i dokładnie jeden zapisany termin.
 
-Testy danych przykładowych sprawdzają ponowne uruchomienie komendy oraz cofnięcie
-całego zestawu, gdy dane kolidują z istniejącym planem. Dodatkowe przypadki
-obejmują zachowanie zmienionych danych istniejącego prowadzącego, angielski
-komunikat zakończenia oraz zgodność z danymi zapisanymi wcześniej przez ORM.
+Testy organizera obejmują pustą bazę, widoczność kontaktów, dostęp do kont,
+rotację i odwołanie tokenów, kolizje, wersje, transakcje tabel oraz budżet zapytań.
+
+## Chromium
+
+```sh
+uv run --with playwright python -m playwright install chromium --only-shell
+uv run --with playwright python -m pytest tests/browser.py
+```
+
+Zmienna `SCREENSHOTS=1` odświeża zrzuty w `docs/screenshots`. Test korzysta
+z osobnych kontekstów przeglądarki i tymczasowej bazy.
 
 ## Kontrola migracji i kontenera
 
@@ -71,8 +79,8 @@ CSRF, blokadę zapisów i gotowość. `tests/test_deploy.py` symuluje kolejkę
 wdrożeń i sprawdza odtworzenie rzeczywistej tymczasowej bazy SQLite.
 
 Po pobraniu poprzedniego obrazu i zbudowaniu nowego wykonaj
-`infra/deploy/rehearse.sh "$OLD_IMAGE" "$NEW_IMAGE"`. Skrypt zakłada poprzedni
-zestaw demonstracyjny z 12 zajęciami. Używa osobnego wolumenu i portu na
+`infra/deploy/rehearse.sh "$OLD_IMAGE" "$NEW_IMAGE"`. Skrypt porównuje zawartość tabel
+z kopią i sprawdza tymczasowy wpis kontrolny. Używa osobnego wolumenu i portu na
 loopback. Po migracji wymusza uszkodzenie testowej bazy, przywraca kopię,
 sprawdza poprzedni obraz i ponownie uruchamia nowy obraz z profilem produkcyjnym.
 Żądania lokalne symulują nagłówki za proxy. Publiczny TLS wymaga odrębnej próby.

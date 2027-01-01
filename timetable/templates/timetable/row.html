@@ -1,0 +1,3 @@
+{% for field in row %}<td><label><span class="visually-hidden">{{ field.label }}</span>{{ field }}</label><small role="alert"></small></td>{% endfor %}
+<td><button type="button" class="remove">Usuń</button><small role="alert"></small>
+{% if row.instance.pk %}<noscript><a href="{% url 'manage-edit' kind row.instance.pk %}{{ suffix }}">Edytuj</a> <a href="{% url 'manage-delete' kind row.instance.pk %}{{ suffix }}">Usuń</a></noscript>{% endif %}</td>

@@ -7,7 +7,7 @@ from .services import occurs_between
 class SemesterSerializer(serializers.ModelSerializer):
     class Meta:
         model = Semester
-        fields = ["id", "name", "start_date", "end_date"]
+        fields = ["id", "version", "name", "start_date", "end_date"]
 
     def validate(self, attrs):
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
@@ -20,25 +20,25 @@ class SemesterSerializer(serializers.ModelSerializer):
 class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
-        fields = ["id", "name"]
+        fields = ["id", "version", "name"]
 
 
 class LecturerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lecturer
-        fields = ["id", "first_name", "last_name", "email"]
+        fields = ["id", "version", "first_name", "last_name", "email"]
 
 
 class RoomSerializer(serializers.ModelSerializer):
     class Meta:
         model = Room
-        fields = ["id", "name"]
+        fields = ["id", "version", "name"]
 
 
 class GroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudentGroup
-        fields = ["id", "name"]
+        fields = ["id", "version", "name"]
 
 
 class TimeWindowSerializer(serializers.Serializer):
@@ -63,6 +63,7 @@ class ClassSessionSerializer(serializers.ModelSerializer):
         model = ClassSession
         fields = [
             "id",
+            "version",
             "semester",
             "subject",
             "lecturer",
@@ -87,3 +88,18 @@ class ClassFilterSerializer(serializers.Serializer):
     weekday = serializers.IntegerField(min_value=1, max_value=7, required=False)
     lecturer = serializers.PrimaryKeyRelatedField(queryset=Lecturer.objects.all(), required=False)
     group = serializers.PrimaryKeyRelatedField(queryset=StudentGroup.objects.all(), required=False)
+    room = serializers.PrimaryKeyRelatedField(queryset=Room.objects.all(), required=False)
+
+
+class PublicLecturerSerializer(LecturerSerializer):
+    class Meta(LecturerSerializer.Meta):
+        fields = ["id", "version", "first_name", "last_name"]
+
+
+class PreviewSerializer(TimeWindowSerializer):
+    lecturer = serializers.PrimaryKeyRelatedField(queryset=Lecturer.objects.all(), required=False)
+    group = serializers.PrimaryKeyRelatedField(queryset=StudentGroup.objects.all(), required=False)
+    room = serializers.PrimaryKeyRelatedField(queryset=Room.objects.all(), required=False)
+    editing = serializers.PrimaryKeyRelatedField(
+        queryset=ClassSession.objects.all(), required=False
+    )

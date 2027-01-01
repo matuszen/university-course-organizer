@@ -1,33 +1,38 @@
 {% extends 'timetable/base.html' %}
 {% block content %}
 <h1>Zarządzanie</h1>
-<nav class="bar my-4" aria-label="Dane planu">
-{% for key, name in links.items %}
-<a class="btn {% if kind == key %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'manage-list' key %}">{{ name }}</a>
-{% endfor %}
+<nav class="tabs sub" aria-label="Dane planu">
+{% for key,name in links.items %}<a {% if kind == key %}aria-current="page"{% endif %} href="{% url 'manage-list' key %}{{ suffix }}">{{ name }}</a>{% endfor %}
 </nav>
 {% if action == 'list' %}
-<div class="bar mb-3"><h2 class="me-auto">{{ title }}</h2><a class="btn btn-primary" href="{% url 'manage-new' kind %}">+ Dodaj wpis</a></div>
-<ul class="list-group">
-{% for obj, name in rows %}
-<li class="list-group-item"><div class="bar">
-<strong class="me-auto">{{ name }}</strong>
-{% if obj.start_date %}{{ obj.start_date }} – {{ obj.end_date }}{% endif %}
-{{ obj.email }}
-<a href="{% url 'manage-edit' kind obj.pk %}">Edytuj</a>
-<a class="text-danger" href="{% url 'manage-delete' kind obj.pk %}">Usuń</a>
-</div></li>
-{% empty %}<li class="list-group-item">Brak wpisów. Dodaj pierwszy, aby rozpocząć planowanie.</li>{% endfor %}
-</ul>
+{% if kind == 'accounts' %}
+<div class="bar heading"><h2>Konta</h2><a class="btn btn-primary" href="/manage/accounts/new/{{ suffix }}">＋ Dodaj konto</a></div>
+<div class="panel scroll"><table><thead><tr><th>Login</th><th>Rola</th><th>Stan</th><th>Operacje</th></tr></thead>
+<tbody>{% for account in page %}<tr><td>{{ account.username }}</td><td>{% if account.is_superuser %}Superużytkownik{% elif account.is_staff %}Administrator{% else %}Użytkownik{% endif %}</td><td>{{ account.is_active|yesno:"Aktywne,Nieaktywne" }}</td>
+<td>{% if account.pk not in protected %}<div class="bar">
+<a href="{% url 'manage-edit' kind account.pk %}{{ suffix }}">Zmień dostęp</a>
+<a href="{% url 'password' account.pk %}{{ suffix }}">Ustaw hasło</a>
+<a href="{% url 'revoke' account.pk %}{{ suffix }}">Odwołaj token</a></div>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}
-<form method="post" class="card card-body">
+<form id="grid" method="post">{% csrf_token %}
+<div class="bar heading"><h2>{{ title }}</h2><button class="btn btn-primary" disabled>Zapisz</button><button type="reset" class="btn btn-outline-secondary">Cofnij zmiany</button></div>
+<p role="status">Edytuj komórki lub uzupełnij pusty wiersz na dole tabeli.</p>
+<div class="panel scroll"><table><thead><tr>{% for field in blank %}<th>{{ field.label }}</th>{% endfor %}<th>Operacje</th></tr></thead>
+<tbody>{% for row in rows %}<tr data-id="{{ row.instance.pk }}" data-version="{{ row.instance.version }}">
+{% include 'timetable/row.html' %}</tr>{% endfor %}</tbody></table></div>
+<template><tr>{% include 'timetable/row.html' with row=blank %}</tr></template></form>
+<noscript><a href="{% url 'manage-new' kind %}{{ suffix }}">Dodaj wpis</a></noscript>
+{% endif %}
+<nav class="bar mt-3">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&amp;semester={{ term.pk }}">← Poprzednia</a>{% endif %}
+{% if page.has_next %}<a href="?page={{ page.next_page_number }}&amp;semester={{ term.pk }}">Następna →</a>{% endif %}</nav>
+<details class="mt-4"><summary>Dostęp do API</summary><form action="{% url 'own-revoke' %}" method="post">{% csrf_token %}<button class="btn btn-outline-danger mt-2">Odwołaj mój token API</button></form></details>
+{% else %}
+<form method="post" class="panel standalone">
 {% csrf_token %}
-<h2>{{ title }} · {% if action == 'delete' %}Usunąć „{{ item }}”?{% elif action == 'edit' %}Edycja{% else %}Nowy wpis{% endif %}</h2>
+<h2>{{ title }} · {% if action == 'delete' %}Usunąć „{{ item }}”?{% elif action == 'revoke' %}Odwołać token konta {{ item }}?{% elif action == 'password' %}Nowe hasło · {{ item }}{% elif action == 'edit' %}Edycja {{ item }}{% else %}Nowy wpis{% endif %}</h2>
+{% include 'timetable/version.html' %}
 {% include 'timetable/fields.html' %}
 <div class="bar">
-{% if action == 'delete' %}<button class="btn btn-danger">Usuń wpis</button>{% else %}<button class="btn btn-primary">Zapisz</button>{% endif %}
-<a href="{% url 'manage-list' kind %}">Anuluj</a>
-</div>
-</form>
-{% endif %}
-{% endblock %}
+{% if action == 'delete' %}<button class="btn btn-danger">Usuń wpis</button>{% elif action == 'revoke' %}<button class="btn btn-danger">Odwołaj token</button>{% else %}<button class="btn btn-primary">Zapisz</button>{% endif %}
+<a href="{{ return_url }}">Anuluj</a>
+</div></form>{% endif %}{% endblock %}

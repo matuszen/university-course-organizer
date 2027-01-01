@@ -1,0 +1,4 @@
+{% if version != "" %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+{% if current %}<div class="alert alert-warning">Aktualnie w bazie
+{% for key,value in comparison %}<div>{{ key|capfirst }} · {{ value }}</div>{% endfor %}
+<label><input required type="checkbox" name="version" value="{{ current.version }}"> Porównałem dane i chcę ponowić zapis</label></div>{% endif %}

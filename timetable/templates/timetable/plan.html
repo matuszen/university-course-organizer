@@ -1,49 +1,36 @@
-{% extends 'timetable/base.html' %}
+{% extends "timetable/base.html" %}{% load l10n %}
 {% block content %}
-<div class="bar mb-3">
-<h1 class="me-auto">Plan zajęć</h1>
-<a class="btn btn-outline-secondary" href="{% url 'available-rooms' %}?{{ query }}">Sprawdź wolne sale</a>
-{% if user.is_staff %}<a class="btn btn-primary" href="{% url 'class-create' %}?{{ query }}">+ Dodaj zajęcia</a>{% endif %}
-</div>
-{% if saved %}<p class="alert alert-success" role="status">Zmiany zostały zapisane.</p>{% endif %}
-{% if has_semesters %}
-<details class="filters" open>
-<summary>Filtry planu</summary>
-<form method="get" class="filter-grid">
-{% if week %}<input type="hidden" name="view" value="week">{% endif %}
+<div class="bar heading"><h1>Plan zajęć</h1>
+{% if term %}<div class="toggle">
+<a {% if week %}aria-current="page"{% endif %} href="?{% if week %}{{ query }}{% else %}{{ switch }}{% endif %}">Tydzień</a>
+<a {% if not week %}aria-current="page"{% endif %} href="?{% if week %}{{ switch }}{% else %}{{ query }}{% endif %}">Lista</a></div>
+{% if user.is_staff %}<a data-modal id="add" class="btn btn-primary" href="/classes/new/?{{ query }}">＋ Dodaj zajęcia</a>{% endif %}{% endif %}</div>
+{% if not term %}{% include 'timetable/empty.html' %}{% else %}
+<form id="filters" class="panel filters">
+<input type="hidden" name="semester" value="{{ term.pk }}"><input type="hidden" name="view" value="{% if week %}week{% else %}list{% endif %}">
 {% include 'timetable/fields.html' %}
-<button class="btn btn-primary">Pokaż</button>
-<a class="btn btn-link" href="/">Wyczyść filtry</a>
+<noscript><button>Filtruj</button></noscript>
+<a href="{{ suffix }}&amp;clear=1&amp;view={% if week %}week{% else %}list{% endif %}">Wyczyść filtry</a>
 </form>
-</details>
-{% if not form.errors %}<script>
-if (matchMedia('(max-width: 700px)').matches) document.querySelector('.filters').open = false;
-</script>{% endif %}
-<div class="bar my-4"><strong class="me-auto">Liczba zajęć · {{ sessions|length }}</strong>
-<div class="toggle">
-{% if week %}<a href="?{{ switch }}">Lista</a><span>Tydzień</span>
-{% else %}<span>Lista</span><a href="?{{ switch }}">Tydzień</a>{% endif %}
-</div></div>
-{% if sessions %}
-<div class="{% if week %}week{% else %}agenda{% endif %}">
-{% for title, items in days %}{% if items or week %}
-<section><h2>{{ title }}</h2>
-{% for session in items %}
-<article class="lesson">
-<strong class="hours">{{ session.start_time|time:'H:i' }}–{{ session.end_time|time:'H:i' }}</strong>
-<div><a class="subject" href="{% url 'class-detail' session.pk %}?{{ query }}">{{ session.subject.name }}</a>
-<small>{{ session.lecturer.first_name }} {{ session.lecturer.last_name }}</small></div>
-<div><b class="room">Sala {{ session.room.name }}</b><small>Grupa {{ session.group.name }}</small></div>
-<small>{{ session.semester.name }}</small>
-{% if user.is_staff %}<div class="bar">
-<a href="{% url 'class-edit' session.pk %}?{{ query }}">Edytuj</a>
-<a class="text-danger" href="{% url 'class-delete' session.pk %}?{{ query }}">Usuń</a>
-</div>{% endif %}
-</article>
-{% empty %}<p>Bez zajęć</p>{% endfor %}
-</section>
-{% endif %}{% endfor %}
-</div>
-{% elif form.is_valid %}<p class="card card-body">Brak zajęć dla wybranych filtrów.</p>{% endif %}
-{% else %}<p>Brak semestrów.</p>{% if user.is_staff %}<a href="{% url 'manage-new' 'semesters' %}">Dodaj pierwszy semestr</a>{% endif %}{% endif %}
+{% if saved %}<div role="status" class="toast-note">Zapisano zmiany</div>{% endif %}
+{% if not sessions %}<p class="text-secondary">Brak zajęć w wybranym zakresie.</p>{% endif %}
+{% if week %}
+<div class="panel scroll" tabindex="0" aria-label="Tygodniowy plan zajęć">
+<div class="week" style="--height:{{ height }}px">
+<div class="axis"><strong>Godzina</strong>{% for hour in hours %}<div>{{ hour|stringformat:"02d" }}:00</div>{% endfor %}</div>
+{% for number,name,items in days %}
+<section><strong>{{ name }}</strong>
+<div class="day" data-day="{{ number }}" data-start="{{ start }}">
+{% for item in items %}{% localize off %}
+<a data-modal class="lesson" {% if saved == item.pk|stringformat:"s" %}data-saved{% endif %} href="/classes/{{ item.pk }}/?{{ query }}"
+style="top:{{ item.top }}px;height:{{ item.duration }}px;left:{{ item.left }}%;width:{{ item.width }}%" title="{{ item.subject.name }} · {{ item.start_time|time:'H:i' }}–{{ item.end_time|time:'H:i' }} · {{ item.group.name }} · {{ item.room.name }}">
+<b>{{ item.subject.name }}</b><span>{{ item.start_time|time:'H:i' }}–{{ item.end_time|time:'H:i' }}</span><span>{{ item.group.name }}{% if item.columns == 1 %} · {{ item.room.name }}{% endif %}</span><span>{% if item.columns == 1 %}{{ item.lecturer.first_name }} {{ item.lecturer.last_name }}{% else %}{{ item.room.name }}{% endif %}</span></a>
+{% endlocalize %}{% endfor %}
+</div></section>{% endfor %}</div></div>
+{% else %}
+{% for number,name,items in days %}{% if items %}<h2>{{ name }}</h2>
+<div class="panel listing">{% for item in items %}
+<a data-modal {% if saved == item.pk|stringformat:"s" %}data-saved{% endif %} href="/classes/{{ item.pk }}/?{{ query }}"><b>{{ item.start_time|time:'H:i' }}–{{ item.end_time|time:'H:i' }}</b><strong>{{ item.subject.name }}</strong><span>{{ item.lecturer.first_name }} {{ item.lecturer.last_name }}</span><span>{{ item.group.name }} · Sala {{ item.room.name }}</span></a>
+{% endfor %}</div>{% endif %}{% endfor %}
+{% endif %}{% endif %}
 {% endblock %}

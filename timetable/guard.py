@@ -1,7 +1,10 @@
+import json
 from time import time
 
 from django.conf import settings
-from django.db import DatabaseError, transaction
+from django.contrib.sessions.exceptions import SessionInterrupted
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.db import DatabaseError, OperationalError, transaction
 from django.http import JsonResponse
 from django.utils.crypto import salted_hmac
 
@@ -20,15 +23,24 @@ def attempts_remaining(request):
     address = request.META.get("REMOTE_ADDR", "")
     if settings.TRUST_PROXY:
         address = request.META.get("HTTP_X_REAL_IP") or address
-    key = salted_hmac("login", address, algorithm="sha256").hexdigest()
+    if request.content_type == "application/json":
+        try:
+            body = json.loads(request.body)
+        except (ValueError, RecursionError):
+            body = {}
+    else:
+        body = request.POST
+    username = str(body.get("username", "")).strip()[:150] if isinstance(body, dict) else ""
     minute = int(time()) // 60
     with transaction.atomic():
         LoginWindow.objects.filter(minute__lt=minute).delete()
-        window, _ = LoginWindow.objects.get_or_create(key=key, defaults={"minute": minute})
-        if window.count >= 10:
-            return False
-        window.count += 1
-        window.save(update_fields=["count"])
+        for source, limit in [(address, 100), (address + "|" + username.casefold(), 10)]:
+            key = salted_hmac("login", source, algorithm="sha256").hexdigest()
+            window, _ = LoginWindow.objects.get_or_create(key=key, defaults={"minute": minute})
+            if window.count >= limit:
+                return False
+            window.count += 1
+            window.save(update_fields=["count"])
     return True
 
 
@@ -51,3 +63,23 @@ class WriteGuard:
                 except DatabaseError:
                     return JsonResponse({"detail": "Baza jest niedostępna."}, status=503)
         return self.get_response(request)
+
+
+def busy(exc):
+    if "locked" not in str(exc).lower():
+        raise exc
+    return JsonResponse({"detail": "Baza jest zajęta. Spróbuj ponownie."}, status=503)
+
+
+class SafeSessionMiddleware(SessionMiddleware):
+    def process_exception(self, request, exception):
+        if isinstance(exception, OperationalError):
+            return busy(exception)
+
+    def process_response(self, request, response):
+        try:
+            return super().process_response(request, response)
+        except (OperationalError, SessionInterrupted) as exc:
+            if isinstance(exc, SessionInterrupted):
+                return JsonResponse({"detail": "Sesja wygasła."}, status=503)
+            return busy(exc)

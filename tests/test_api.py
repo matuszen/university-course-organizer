@@ -24,8 +24,8 @@ def test_token_and_regular_user_permissions(client, django_user_model, payload):
     response = client.post(
         "/api/v1/auth/token/", {"username": "student", "password": "test-password"}
     )
-    assert response.status_code == 200
-    client.credentials(HTTP_AUTHORIZATION=f"Token {response.data['token']}")
+    assert response.status_code == 403
+    client.force_authenticate(django_user_model.objects.get(username="student"))
     assert client.get(URL).status_code == 200
     assert client.post(URL, payload).status_code == 403
 
@@ -49,13 +49,16 @@ def test_conflict_rolls_back(admin, payload, resource):
 
 def test_adjacent_times_update_and_delete(admin, payload):
     first = admin.post(URL, payload).data
-    assert admin.patch(f"{URL}{first['id']}/", {"start_time": "10:15"}).status_code == 200
+    assert (
+        admin.patch(f"{URL}{first['id']}/", {"start_time": "10:15", "version": 1}).status_code
+        == 200
+    )
     second = admin.post(URL, {**payload, "start_time": "11:30", "end_time": "13:00"})
     assert second.status_code == 201
-    response = admin.patch(f"{URL}{second.data['id']}/", {"start_time": "11:00"})
+    response = admin.patch(f"{URL}{second.data['id']}/", {"start_time": "11:00", "version": 1})
     assert response.status_code == 409
     assert admin.get(f"{URL}{second.data['id']}/").data["start_time"] == "11:30:00"
-    assert admin.delete(f"{URL}{first['id']}/").status_code == 204
+    assert admin.delete(f"{URL}{first['id']}/", HTTP_IF_MATCH='"2"').status_code == 204
 
 
 @pytest.mark.parametrize(
@@ -86,7 +89,9 @@ def test_invalid_class(admin, payload, changes):
 )
 def test_protected_resource(admin, payload, resource, field):
     admin.post(URL, payload)
-    assert admin.delete(f"/api/v1/{resource}/{payload[field]}/").status_code == 409
+    assert (
+        admin.delete(f"/api/v1/{resource}/{payload[field]}/", HTTP_IF_MATCH="1").status_code == 409
+    )
 
 
 @pytest.mark.parametrize(
@@ -104,8 +109,8 @@ def test_resource_crud(admin, client, resource, body):
     created = admin.post(url, body)
     assert created.status_code == 201
     detail = f"{url}{created.data['id']}/"
-    assert admin.put(detail, body).status_code == 200
-    assert admin.patch(detail, {}).status_code == 200
+    assert admin.put(detail, {**body, "version": 1}).status_code == 200
+    assert admin.patch(detail, {"version": 2}).status_code == 200
     assert client.get(url).data["count"] == 1
     assert client.get(detail).status_code == 200
     assert client.delete(detail).status_code == 401
@@ -140,12 +145,16 @@ def test_semester_boundaries_and_rollback(admin, payload):
     semester.end_date = "2027-02-08"
     semester.save()
     assert admin.post(URL, {**payload, "semester": semester.pk}).status_code == 201
-    response = admin.patch(f"/api/v1/semesters/{semester.pk}/", {"start_date": "2027-02-01"})
+    response = admin.patch(
+        f"/api/v1/semesters/{semester.pk}/", {"start_date": "2027-02-01", "version": 1}
+    )
     assert response.status_code == 409
     semester.refresh_from_db()
     assert semester.start_date.isoformat() == "2027-02-02"
     assert (
-        admin.patch(f"/api/v1/semesters/{semester.pk}/", {"end_date": "2027-01-01"}).status_code
+        admin.patch(
+            f"/api/v1/semesters/{semester.pk}/", {"end_date": "2027-01-01", "version": 1}
+        ).status_code
         == 400
     )
 

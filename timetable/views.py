@@ -1,39 +1,62 @@
-from django.db import OperationalError, transaction
+from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
-from django.http import JsonResponse
 from rest_framework import viewsets
+from rest_framework.authtoken.models import Token
+from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.decorators import action
+from rest_framework.response import Response
 
+from .access import StaffToken
 from .models import ClassSession, Lecturer, Room, Semester, StudentGroup, Subject
 from .serializers import (
     ClassFilterSerializer,
     ClassSessionSerializer,
     GroupSerializer,
     LecturerSerializer,
+    PublicLecturerSerializer,
     RoomSerializer,
     SemesterSerializer,
     SubjectSerializer,
     TimeWindowSerializer,
 )
-from .services import ScheduleConflict, available_rooms, save_resource
+from .services import ScheduleConflict, available_rooms, check_version, save_resource
 
 
 class ResourceViewSet(viewsets.ModelViewSet):
-    def dispatch(self, request, *args, **kwargs):
-        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            try:
-                with transaction.atomic():
-                    response = super().dispatch(request, *args, **kwargs)
-                    if response.status_code >= 400:
-                        transaction.set_rollback(True)
-                    return response
-            except OperationalError as exc:
-                if "locked" not in str(exc).lower():
-                    raise
-                return JsonResponse(
-                    {"detail": "Baza jest zajęta. Spróbuj ponownie za chwilę."}, status=503
+    def _write(self, method, request, *args, **kwargs):
+        data = request.data
+        with transaction.atomic():
+            if request.auth:
+                request.user, request.auth = StaffToken().authenticate_credentials(request.auth.key)
+            else:
+                request.user = User.objects.get(pk=request.user.pk)
+            if not request.user.is_staff or not request.user.is_active:
+                raise PermissionDenied
+            self.check_permissions(request)
+            if request.method != "POST":
+                item = self.get_object()
+                version = request.headers.get("If-Match", "").strip('"') or (
+                    data.get("version") if hasattr(data, "get") else None
                 )
-        return super().dispatch(request, *args, **kwargs)
+                try:
+                    check_version(item, version)
+                except ScheduleConflict as exc:
+                    return Response(
+                        {"detail": str(exc.detail), "current": self.get_serializer(item).data},
+                        status=409,
+                    )
+            return method(request, *args, **kwargs)
+
+    def create(self, request, *args, **kwargs):
+        return self._write(super().create, request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        return self._write(super().update, request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        return self._write(super().destroy, request, *args, **kwargs)
 
     def perform_create(self, serializer):
         save_resource(serializer)
@@ -60,7 +83,9 @@ class SubjectViewSet(ResourceViewSet):
 
 class LecturerViewSet(ResourceViewSet):
     queryset = Lecturer.objects.all()
-    serializer_class = LecturerSerializer
+
+    def get_serializer_class(self):
+        return LecturerSerializer if self.request.user.is_staff else PublicLecturerSerializer
 
 
 class GroupViewSet(ResourceViewSet):
@@ -92,3 +117,20 @@ class ClassSessionViewSet(ResourceViewSet):
             params.is_valid(raise_exception=True)
             queryset = queryset.filter(**params.validated_data)
         return queryset
+
+
+class IssueToken(ObtainAuthToken):
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+        with transaction.atomic():
+            if not User.objects.filter(
+                pk=user.pk, password=user.password, is_active=True, is_staff=True
+            ).exists():
+                return Response({"detail": "Wymagane konto administratora."}, status=403)
+            Token.objects.filter(user=user).delete()
+            token = Token.objects.create(user=user)
+        return Response({"token": token.key, "expires_in": 86400})

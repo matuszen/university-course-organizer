@@ -8,8 +8,7 @@ Polecenia zakładają uruchomienie w katalogu repozytorium.
 
 Dockerfile korzysta z obrazu `python:3.12-alpine3.23`, aktualizuje pakiety systemowe
 poleceniem `apk upgrade --no-cache` i instaluje zależności
-z `uv.lock`, z pominięciem grupy deweloperskiej. Kod aplikacji oraz skrypt danych
-początkowych są kopiowane do `/app`. Proces działa jako użytkownik `app`,
+z `uv.lock`, z pominięciem grupy deweloperskiej. Kod aplikacji jest kopiowany do `/app`. Proces działa jako użytkownik `app`,
 z UID i GID równymi 10001.
 
 `docker-entrypoint.sh` sprawdza obecność `DJANGO_SECRET_KEY`, wykonuje
@@ -73,14 +72,11 @@ konfiguracją i dostępem do tego samego wolumenu bazy.
 
 ```sh
 docker exec -it course-organizer python manage.py createsuperuser
-docker exec course-organizer python manage.py seed_demo
 ```
 
 `createsuperuser` interaktywnie tworzy konto z uprawnieniami do zapisu przez API.
-`seed_demo` wykonuje `timetable/sql/seed_demo.sql` w transakcji i weryfikuje plan
-przed zatwierdzeniem. Import może być powtarzany. Konflikt z istniejącymi zajęciami
-cofa całą operację i kończy polecenie błędem. Dane startowe można zmieniać w pliku
-SQL, a następnie przebudować obraz.
+Zaloguj się do interfejsu i w Zarządzaniu dodaj pierwszy semestr oraz słowniki.
+Migracje nie wprowadzają zajęć.
 
 ```sh
 curl --fail 'http://127.0.0.1:8000/api/v1/classes/?weekday=1'
@@ -188,6 +184,6 @@ Instrukcja uruchomienia powyżej dotyczy lokalnego HTTP. W produkcji zastosuj
 [procedurę wdrożenia, kopii i wycofania](wdrozenie.md). Obraz zbiera lokalne
 style podczas budowy. Przy starcie po migracjach polecenie `check_accounts`
 blokuje produkcyjny start z aktywnym kontem o dawnych danych demonstracyjnych.
-`seed_demo` nie tworzy kont. Odczyt tabeli semestrów sprawdzisz przez
+Odczyt tabeli semestrów sprawdzisz przez
 `/healthz/`. Sprawdź również `/`, `/static/uco/plan.css`,
 `/static/uco/bootstrap.min.css` i `/api/v1/semesters/`.

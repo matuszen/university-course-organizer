@@ -1,112 +1,50 @@
-# Testy ręczne API
+# Testy ręczne Organizera zajęć
 
-Scenariusze zakładają świeżą bazę i dane z `seed_demo`. Przy użyciu wcześniejszej
-bazy pobierz aktualne identyfikatory z list zasobów i podstaw je w żądaniach.
-Polecenia wykonuj w Bashu. Serwer powinien działać w osobnym terminalu.
+Pracuj na osobnej, pustej bazie. Uruchom migracje, utwórz superużytkownika
+i uruchom serwer według README. Wprowadź dane ręcznie. Używaj fikcyjnych danych.
 
-```sh
-uv run python manage.py migrate
-uv run python manage.py seed_demo
-uv run python manage.py createsuperuser
-uv run python manage.py runserver
-```
+## Start i uprawnienia
 
-## Odczyt planu
+1. Bez logowania sprawdź komunikat o niedostępnym planie. Wyszukiwanie sal
+   i dodawanie terminu mają być niedostępne.
+2. Zaloguj się jako superużytkownik. Utwórz dwa semestry o różnych zakresach.
+   Wpisz po dwa zasoby w każdym słowniku. Zapisz i odśwież.
+3. W Kontach sprawdź odrzucenie słabego hasła i różnego powtórzenia. Załóż konto
+   zwykłe i administratora. Sprawdź odmowę zmian własnego konta.
+4. W drugim profilu zaloguj użytkownika. Wybierz inny semestr, sprawdź odmowę
+   wejścia do Zarządzania i wyloguj się. Pierwsza sesja ma pozostać aktywna.
+5. Otwórz formularz administratora w dwóch kartach. W pierwszej zmień konto.
+   Próba zapisu starego formularza w drugiej wymaga odświeżenia.
+6. Sprawdź wygaśnięcie sesji i tokenu po zmianie roli lub hasła, także po
+   przywróceniu uprawnień. Administrator bez delegacji nie widzi Kont.
 
-```sh
-curl -i 'http://127.0.0.1:8000/api/v1/classes/?semester=1&weekday=1&group=1'
-curl -i http://127.0.0.1:8000/api/v1/classes/1/
-```
+## Plan, sale i klawiatura
 
-Oba żądania powinny zwrócić `200`. Lista powinna zawierać Bazy danych w poniedziałek
-od 10:00 do 11:30. Odpowiedź wskazuje przedmiot przez jego ID.
+1. Sprawdź szerokości 360 i 1280 px. Ustaw dwa równoległe terminy z rozłącznymi
+   zasobami. Sprawdź położenie bloków i widoczność godzin przy przewijaniu.
+2. Łącz filtry, wyczyść je, przełącz układ i semestr. Pusty identyfikator
+   semestru w adresie nadal ma dać wyniki tylko jednego semestru.
+3. Użyj Tab i Enter do otwarcia szczegółów. Zamknij okno Escape i sprawdź fokus.
+   Kliknij wolną komórkę. Sprawdź dzień i godzinę oraz wskazówkę po usunięciu dnia.
+4. Wprowadź wyłącznie dzień, godziny i zajętego prowadzącego. Przy polu ma
+   pojawić się błąd. Sprawdź zmianę dnia, styk godzin i edycję własnego terminu.
+   Wyłącz sieć, zmień pole i ponów walidację po przywróceniu połączenia.
+5. Sprawdź salę w nakładającym się semestrze oraz poza zakresem wspólnych dni.
+   Kliknij wolną salę i zapisz termin z uzupełnionym miejscem i czasem.
+6. Powtórz edycję i usunięcie bez JavaScript. Sprawdź też odmowę zapisu po
+   skasowaniu wybranego semestru w osobnej sesji.
 
-## Token i uprawnienia
+## Tabele i równoległość
 
-```sh
-curl -i -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"wlasne-haslo"}'
-export API_TOKEN='wstaw-token-z-odpowiedzi'
-curl -i -X POST http://127.0.0.1:8000/api/v1/rooms/ \
-  -H 'Content-Type: application/json' -d '{"name":"301"}'
-curl -i -X POST http://127.0.0.1:8000/api/v1/rooms/ \
-  -H "Authorization: Token $API_TOKEN" \
-  -H 'Content-Type: application/json' -d '{"name":"301"}'
-```
+1. Wpisz dwa szkice, powtórz nazwę i zapisz. Popraw błąd bez utraty pierwszego
+   wiersza. Escape ma cofać komórkę, Tab przechodzić do kolejnego pola.
+2. Oznacz używany wpis do usunięcia. Sprawdź wycofanie całej paczki. Sprawdź
+   zapis, odrzucenie i powrót przy opuszczaniu zakładki, a także dwuklik zapisu.
+3. Dwaj administratorzy otwierają ten sam rekord. Po zapisie pierwszego drugi
+   ma zobaczyć konflikt i móc porównać zmiany. Sprawdź również zajęcie sali
+   po podglądzie, a przed zatwierdzeniem formularza.
+4. W API powtórz zmianę ze starą wersją. Oczekuj 409 i bieżącego rekordu.
+   Porównaj listę oraz szczegóły prowadzących z tokenem i bez niego.
 
-Podstaw nazwę utworzonego administratora i jego hasło. Pierwsze żądanie zwraca
-`200` i token. Utworzenie sali bez tokenu daje `401`, z tokenem administratora
-`201`. Zwykły użytkownik po zalogowaniu otrzyma przy zapisie `403`.
-Powtórne utworzenie sali o tej samej nazwie powinno dać `400`.
-
-## Kolizje i granice godzin
-
-```sh
-curl -i -X POST http://127.0.0.1:8000/api/v1/classes/ \
-  -H "Authorization: Token $API_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"semester":1,"subject":1,"lecturer":1,"room":1,"group":1,"weekday":1,"start_time":"11:00","end_time":"12:00"}'
-curl -i -X POST http://127.0.0.1:8000/api/v1/classes/ \
-  -H "Authorization: Token $API_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"semester":1,"subject":1,"lecturer":1,"room":1,"group":1,"weekday":1,"start_time":"11:30","end_time":"13:00"}'
-```
-
-Pierwsze żądanie powinno zwrócić `409` z kolizjami sali, prowadzącego i grupy.
-Drugie powinno zwrócić `201`. Zapamiętaj ID dodanego terminu. Następnie spróbuj
-przez `PATCH classes/ID/` zmienić początek na `11:00`. Oczekiwany kod to `409`,
-a ponowny `GET` powinien nadal pokazać początek o 11:30.
-
-## Dostępność i błędne dane
-
-```sh
-curl -i 'http://127.0.0.1:8000/api/v1/rooms/available/?semester=1&weekday=1&start_time=10:00&end_time=11:30'
-curl -i 'http://127.0.0.1:8000/api/v1/rooms/available/?semester=1&weekday=1&start_time=12:00&end_time=10:00'
-curl -i 'http://127.0.0.1:8000/api/v1/classes/?weekday=8'
-```
-
-Pierwsza lista powinna zawierać salę 205 i dodaną salę 301. Sala 204 jest zajęta.
-Dwa kolejne żądania powinny zwrócić `400`.
-
-## Usuwanie
-
-Usunięcie `rooms/1/` z tokenem administratora powinno zwrócić `409`, ponieważ sala
-jest przypisana do zajęć. Usuń dodatkowy termin przez `DELETE classes/ID/`.
-Oczekiwany kod to `204`, a późniejszy odczyt tego terminu powinien zwrócić `404`.
-
-Daty semestrów i równoczesne rezerwacje są sprawdzane w testach automatycznych.
-
-## Interfejs przeglądarkowy
-
-1. Wykonaj migracje i `seed_demo`, uruchom serwer i otwórz `/`.
-2. Wybierz semestr zimowy 2026/2027 i grupę ABiBD1. Sprawdź zajęcia Bazy danych
-   w poniedziałek 10:00–11:30, sala 204. Skopiuj adres i sprawdź zachowanie filtrów.
-3. Przejdź do wolnych sal, podaj poniedziałek i godziny 10:00–11:30.
-   Sala 205 powinna być dostępna, a sala 204 zajęta.
-4. Zaloguj się kontem administratora i zmień salę tych zajęć na 205.
-   Po ponownym wyszukaniu sala 204 powinna być wolna.
-5. Spróbuj dodać kolidujące zajęcia. Sprawdź komunikat i zachowanie danych formularza.
-6. Otwórz potwierdzenie usunięcia, anuluj, a następnie potwierdź usunięcie.
-7. Sprawdź logowanie, wylogowanie i układ na telefonie oraz komputerze.
-
-## Odbiór dwóch ról
-
-Na lokalnej bazie przygotuj zwykłe konto bez uprawnień personelu.
-Wybierz osobne hasło przy drugim poleceniu.
-
-```sh
-uv run python manage.py shell -c 'from django.contrib.auth import get_user_model; get_user_model().objects.get_or_create(username="student")'
-uv run python manage.py changepassword student
-```
-
-1. Na 360 i 1280 px przejdź klawiaturą przez filtry, listę, tydzień, szczegóły
-   i powrót. Oczekuj widocznego fokusu oraz tych samych filtrów po powrocie.
-2. Jako student sprawdź odczyt i odpowiedź 403 na `/manage/` oraz
-   `/classes/new/`. Wyloguj się. Z tokenem studenta powtórz POST sali i sprawdź 403.
-3. Na pustej bazie z administratorem dodaj semestr, przedmiot, dwie grupy,
-   dwie sale i dwóch prowadzących w Zarządzaniu. Utwórz termin w poniedziałek.
-4. W tym samym czasie powtórz zapis, pozostawiając kolejno tylko wspólną salę,
-   tylko prowadzącego i tylko grupę. Sprawdź link, zasób i godziny w każdym
-   błędzie. Po zmianie wszystkich trzech zasobów zapisz równoległy termin.
-5. Z wyszukiwarki wybierz wolną salę w innym dniu, sprawdź wartości formularza,
-   zapisz, zmień godziny i potwierdź usunięcie. Próba usunięcia używanej sali
-   powinna pozostawić salę i zajęcia w bazie.
+Przed publikacją wykonaj także [próbę odtworzenia](testy-automatyczne.md)
+i kontrole hosta z [instrukcji operatora](wdrozenie.md).

@@ -18,14 +18,17 @@ app() {
 db() {
     app --entrypoint python "$new" -c "$1"
 }
-app "$old" python manage.py seed_demo
+app "$old" python manage.py migrate --noinput
 db 'import sqlite3
 c = sqlite3.connect("/data/db.sqlite3")
-c.backup(sqlite3.connect("/data/before.sqlite3"))
-assert c.execute("select count(*) from timetable_classsession").fetchone()==(12,)'
+c.execute("create table restore_probe(value text)")
+c.execute("insert into restore_probe values (hex(randomblob(16)))")
+c.commit()
+c.backup(sqlite3.connect("/data/before.sqlite3"))'
 if app "$new" python -c 'import sqlite3,sys
 c=sqlite3.connect("/data/db.sqlite3")
 c.execute("select * from timetable_loginwindow")
+c.execute("drop table restore_probe")
 c.execute("drop table timetable_classsession")
 sys.exit(42)'; then
     exit 1
@@ -37,13 +40,18 @@ c=sqlite3.connect("/data/before.sqlite3")
 assert c.execute("pragma integrity_check").fetchall()==[("ok",)]
 c.backup(sqlite3.connect("/data/db.sqlite3"))'
 app "$old" python manage.py migrate --check
-db 'import sqlite3
+verify() {
+    db 'import sqlite3
 c=sqlite3.connect("/data/db.sqlite3")
-assert c.execute("select count(*) from timetable_classsession").fetchone()==(12,)'
-db 'import sqlite3
-c=sqlite3.connect("/data/db.sqlite3")
-c.execute("update auth_user set is_active=0 where username=?",("admin",))
-c.commit()'
+c.execute("attach database ? as original",("/data/before.sqlite3",))
+for table in ("restore_probe","timetable_classsession","timetable_semester"):
+    columns=",".join(r[1] for r in c.execute(f"pragma original.table_info({table})"))
+    rows=lambda schema: c.execute(f"select {columns} from {schema}.{table} order by rowid").fetchall()
+    assert rows("main")==rows("original")
+assert c.execute("pragma integrity_check").fetchall()==[("ok",)]
+assert not c.execute("pragma foreign_key_check").fetchall()'
+}
+verify
 docker run -d --name "$name" -p 127.0.0.1::8000 -v "$volume:/data" -e DJANGO_SECRET_KEY \
     -e DJANGO_ENV=production -e DJANGO_ALLOWED_HOSTS=example.org -e DJANGO_TRUST_PROXY=1 \
     -e DJANGO_HSTS_SECONDS=300 "$new"
@@ -61,7 +69,8 @@ for phase in startup restart; do
     probe / | grep -q 'Plan zajęć'
     probe /static/uco/plan.css | grep -q '.lesson'
     probe /static/uco/bootstrap.min.css >/dev/null
-    probe /api/v1/classes/ | grep -q '"count":12'
-    probe /api/v1/semesters/ | grep -q '"count":1'
+    probe /api/v1/classes/ | grep -q '"count":'
+    probe /api/v1/semesters/ | grep -q '"count":'
+    verify
 done
 printf '%s\n' 'Migration failure, recovery and restart verified.'

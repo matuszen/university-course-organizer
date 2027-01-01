@@ -2,7 +2,14 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
-class Semester(models.Model):
+class Versioned(models.Model):
+    version = models.PositiveBigIntegerField(default=1, editable=False)
+
+    class Meta:
+        abstract = True
+
+
+class Semester(Versioned):
     name = models.CharField("nazwa", max_length=100, unique=True)
     start_date = models.DateField("początek")
     end_date = models.DateField("koniec")
@@ -17,14 +24,14 @@ class Semester(models.Model):
         ]
 
 
-class Subject(models.Model):
+class Subject(Versioned):
     name = models.CharField("nazwa", max_length=150, unique=True)
 
     class Meta:
         ordering = ["name", "id"]
 
 
-class Lecturer(models.Model):
+class Lecturer(Versioned):
     first_name = models.CharField("imię", max_length=100)
     last_name = models.CharField("nazwisko", max_length=100)
     email = models.EmailField("e-mail", unique=True)
@@ -33,21 +40,21 @@ class Lecturer(models.Model):
         ordering = ["last_name", "first_name", "id"]
 
 
-class Room(models.Model):
+class Room(Versioned):
     name = models.CharField("nazwa", max_length=100, unique=True)
 
     class Meta:
         ordering = ["name", "id"]
 
 
-class StudentGroup(models.Model):
+class StudentGroup(Versioned):
     name = models.CharField("nazwa", max_length=100, unique=True)
 
     class Meta:
         ordering = ["name", "id"]
 
 
-class ClassSession(models.Model):
+class ClassSession(Versioned):
     semester = models.ForeignKey(Semester, on_delete=models.PROTECT, verbose_name="semestr")
     subject = models.ForeignKey(Subject, on_delete=models.PROTECT, verbose_name="przedmiot")
     lecturer = models.ForeignKey(Lecturer, on_delete=models.PROTECT, verbose_name="prowadzący")
@@ -77,3 +84,20 @@ class LoginWindow(models.Model):
     key = models.CharField(max_length=64, primary_key=True)
     minute = models.PositiveBigIntegerField(db_index=True)
     count = models.PositiveSmallIntegerField(default=0)
+
+
+class AccountState(models.Model):
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE)
+    generation = models.PositiveBigIntegerField(default=0)
+    preferences = models.JSONField(default=dict)
+
+    class Meta:
+        permissions = [("manage_accounts", "Zarządzanie kontami")]
+
+
+class AccountEvent(models.Model):
+    actor_id = models.PositiveBigIntegerField()
+    target_id = models.PositiveBigIntegerField(null=True)
+    created = models.DateTimeField(auto_now_add=True)
+    operation = models.CharField(max_length=20)
+    success = models.BooleanField()

@@ -1,4 +1,14 @@
-# Audyt MVP i plan ukończenia projektu
+# Plan implementacji Organizera zajęć
+
+Aktualny [plan zmian](plan-organizera.md) obejmuje dostęp, wersjonowanie,
+semestr, tygodniową siatkę, walidację, edycję tabel i odbiór. Stan wdrożenia
+w kodzie opisują [specyfikacja](specyfikacja.md) i [kontrakt API](api.md).
+Wyniki zawiera [protokół odbioru](odbior.md).
+
+## Historia pierwszej wersji
+
+Poniższy zapis dotyczy poprzedniej wersji. Do uruchomienia używaj README.
+
 
 Punktem odniesienia są opis „System zarządzania planem zajęć z kontrolą kolizji
 i dostępności sal” (Nowak_Zawodzinski.pdf), [specyfikacja](specyfikacja.md)
@@ -30,7 +40,7 @@ zaliczył 38 testów. GitHub Actions dla push tej rewizji zakończył się sukce
 [Workflow](../.github/workflows/ci.yml) obejmuje budowę, Trivy, próbny start
 z pustą bazą i publikację do GHCR. Nie zawiera aktualizacji VPS.
 
-Na bazie SQLite w pamięci po migracji i `seed_demo` klient testowy Django wykazał:
+Na bazie SQLite w pamięci po migracji i dawnym imporcie klient testowy Django wykazał:
 
 - GET `/api/v1/classes/<id>/` zwraca 200, a GET `/classes/<id>/` zwraca 404 dla tego samego terminu.
 - GET edycji jako administrator bez parametrów zwraca pole semestru z wartością

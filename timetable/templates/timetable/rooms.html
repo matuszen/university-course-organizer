@@ -1,7 +1,9 @@
 {% extends 'timetable/base.html' %}
 {% block content %}
 <h1 class="mb-3">Wolne sale</h1>
-<form method="get" class="filter-grid filters mb-4">
+{% if not term %}{% include "timetable/empty.html" %}{% else %}
+<form method="get" class="panel filters">
+<input type="hidden" name="semester" value="{{ term.pk }}">
 {% include 'timetable/fields.html' %}
 <button class="btn btn-primary" name="search" value="1">Sprawdź</button>
 </form>
@@ -10,8 +12,9 @@
 <ul class="list-group">
 {% for room in rooms %}
 <li class="list-group-item"><div class="bar"><strong class="me-auto">Sala {{ room.name }}</strong>
-{% if user.is_staff %}<a href="{% url 'class-create' %}?{{ window }}&amp;room={{ room.pk }}">Dodaj zajęcia</a>{% endif %}
+{% if user.is_staff %}<a data-modal href="{% url 'class-create' %}?{{ window }}&amp;room={{ room.pk }}">Dodaj zajęcia</a>{% endif %}
 </div></li>
 {% empty %}<li class="list-group-item">Brak wolnych sal. Sprawdź inny termin.</li>{% endfor %}
 </ul>{% endif %}
+{% endif %}
 {% endblock %}

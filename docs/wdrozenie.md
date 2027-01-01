@@ -39,6 +39,7 @@ DJANGO_HSTS_SECONDS=0
 ```
 
 Skonfiguruj dedykowaną domenę i certyfikat. Dla lokalnej terminacji TLS
+dołącz [strefy limitów](../infra/deploy/limits.conf) raz w bloku `http`, a następnie
 wstaw [fragment Nginx](../infra/deploy/nginx.conf) do właściwego serwera
 HTTPS. Na porcie HTTP przekierowuj do kanonicznego HTTPS. Odrzucaj obce
 hosty. Przy terminacji TLS w panelu ogranicz ruch wejściowy do zaufanego
@@ -47,7 +48,11 @@ każdym etapie. Fragment z `$scheme` zakłada TLS w samym Nginx.
 Aplikacja ufa tym nagłówkom tylko przy `DJANGO_TRUST_PROXY=1`. Dostęp
 do portu kontenera musi pozostać lokalny. Zweryfikuj `nginx -t` przed
 przeładowaniem. Po weryfikacji TLS ustaw HSTS na 300 sekund, potem wydłuż
-okres po kolejnej kontroli. Zmiany env wymagają odtworzenia kontenera
+okres po kolejnej kontroli. Domyślna wartość w profilu produkcyjnym wynosi
+300 s. Zero w przykładzie służy wyłącznie pierwszej próbie TLS. Monitoruj 429,
+503, czas odpowiedzi i oczekiwania na SQLite. Limity na IP wynoszą 60 żądań/s
+łącznie, 20/s dla podglądu i 100/min dla logowania, z krótkimi seriami.
+Dostosuj je do liczby użytkowników za wspólnym adresem. Zmiany env wymagają odtworzenia kontenera
 przy kolejnym wydaniu. Ostrzeżenia Django W005 i W021 pozostają świadomie
 aktywne do decyzji właściciela domeny o subdomenach i preload.
 

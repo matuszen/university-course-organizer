@@ -1,8 +1,11 @@
-# University Course Organizer
+# Organizer zajęć
 
 Aplikacja z interfejsem i API do zarządzania tygodniowym planem zajęć uczelni. System obsługuje
 semestry, przedmioty, prowadzących, sale i grupy oraz kontroluje kolizje terminów
 przy tworzeniu i aktualizacji planu.
+
+Zakres przebudowy opisują [plan zmian interfejsu i kont](docs/plan-organizera.md)
+oraz [audyt bezpieczeństwa i wydajności](docs/audyt-bezpieczenstwa.md).
 
 **Stos technologiczny** - Python 3.12, Django 5.2, Django REST Framework, SQLite,
 Gunicorn. Zależności są zarządzane przez uv i zapisane w `uv.lock`.
@@ -40,25 +43,18 @@ terminacja HTTPS na reverse proxy oraz kopie zapasowe bazy.
 
 ## Dane początkowe
 
-Skrypt [`timetable/sql/seed_demo.sql`](timetable/sql/seed_demo.sql) definiuje
-zestaw demonstracyjny. Po wykonaniu migracji można go załadować poleceniem
-
-```sh
-uv run python manage.py seed_demo
-```
-
-Import działa w jednej transakcji i sprawdza kolizje przed zatwierdzeniem.
-Ponowne uruchomienie pomija istniejące rekordy. Zestaw obejmuje semestr zimowy
-2026/2027, 5 przedmiotów, 4 prowadzących, 5 sal, grupy ABiBD1–ABiBD3 i 12 terminów. Termin demonstracyjny przypada w poniedziałki 10:00-11:30 w sali 204.
+Po migracjach nowa baza ma pusty plan. Pierwszy superużytkownik tworzy
+semestr i uzupełnia słowniki w zakładce Zarządzanie. Aktualizacja istniejącej
+bazy zachowuje wpisy. Przed aktualizacją wykonaj kopię.
 
 ## Uruchomienie w Dockerze
 
 Obraz zawiera aplikację, zależności wykonawcze i Gunicorn. Podczas startu wykonuje
 migracje, a następnie uruchamia serwer na porcie 8000. Baza jest zapisywana
-w wolumenie `/data`. Ładowanie danych demonstracyjnych jest osobną operacją.
+w wolumenie `/data`.
 
 [Instrukcja obsługi kontenera](docs/kontener.md) obejmuje budowę i uruchomienie
-obrazu, konfigurację, tworzenie kont, import danych, logi, restart oraz aktualizację
+obrazu, konfigurację, tworzenie kont, logi, restart oraz aktualizację
 aplikacji z zachowaniem bazy.
 
 ## Kontrola jakości
@@ -77,25 +73,26 @@ i [scenariusze ręczne](docs/testy-reczne.md).
 
 ## Interfejs przeglądarkowy
 
-Po aktualizacji wykonaj `uv run python manage.py migrate`, aby utworzyć tabelę sesji.
-Strona główna `/` pokazuje plan z filtrami semestru, dnia, grupy i prowadzącego.
-Adres z filtrami można skopiować i udostępnić. Widok `/rooms/available/` wyszukuje
-wolne sale w wybranym terminie.
+Przycisk z księżycem lub słońcem w nagłówku przełącza jasny i ciemny motyw.
+Przy pierwszej wizycie strona używa ustawienia systemowego. Wybór zostaje
+w profilu przeglądarki i obowiązuje także po wylogowaniu.
 
-Na telefonie filtry można rozwinąć. Przełącznik Lista / Tydzień zmienia układ
-wyników. Kliknięcie nazwy otwiera szczegóły i wyszukiwanie innych sal.
-Bootstrap 5.3.8 i własne style są dostarczane lokalnie przez WhiteNoise.
+W nagłówku wybierz semestr. Plan otwiera tydzień, który można filtrować
+po grupie, prowadzącym i sali lub przełączyć na listę. Kliknij zajęcia, aby
+otworzyć szczegóły. Administrator może zacząć rezerwację od wolnego pola
+lub wyniku wyszukiwania sal. Walidacja podczas wpisywania pokazuje kolizje
+przy konkretnych polach. Godziny wpisuj w formacie 24-godzinnym `HH:MM`.
 
-Konto zwykłe i gość mają dostęp do odczytu. Administrator (`is_staff`) po
-zalogowaniu pod `/login/` uzupełnia pięć kategorii w `/manage/`, a następnie
-dodaje, edytuje i usuwa zajęcia. Pola godzin przyjmują format 24-godzinny
-`HH:MM`. Sesja przeglądarki i token API to osobne sposoby uwierzytelniania.
+Konta użytkowników i administratorów tworzy superużytkownik albo administrator
+z prawem `timetable.manage_accounts`. Sposób nadania prawa opisuje
+[specyfikacja](docs/specyfikacja.md). Zwykłe karty jednej przeglądarki dzielą
+sesję. Do jednoczesnej pracy na różnych kontach użyj osobnych profili.
 
-`seed_demo` importuje tylko dane planu. Dawna grupa I2 staje się ABiBD1,
-jeżeli nazwa jest wolna. Przed wdrożeniem usuń dostęp starego konta
-demonstracyjnego i unieważnij jego token. Używaj odrębnego administratora.
-Publiczne API ujawnia adresy e-mail prowadzących. Do prezentacji używaj
-fikcyjnych danych. Uzgodnij zakres odczytu przed importem danych uczelni.
+**Zmiana kontraktu API**. Aktualizacja i usunięcie wymagają wersji rekordu.
+Tokeny administratorów wygasają po 24 godzinach. Publiczny odczyt planu obejmuje
+nazwiska prowadzących. Adresy e-mail są widoczne wyłącznie dla administratorów.
+Przed wdrożeniem sprawdź stare konta, unieważnij dawne tokeny i potwierdź
+zakres publikacji danych.
 
 ## Wdrożenie i odbiór
 

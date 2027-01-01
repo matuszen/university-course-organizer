@@ -23,9 +23,10 @@ MIDDLEWARE = [
     "timetable.guard.WriteGuard",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "timetable.guard.SafeSessionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "timetable.access.SessionGuard",
 ]
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [
@@ -48,7 +49,7 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.environ.get("DATABASE_PATH", str(BASE_DIR / "db.sqlite3")),
-        "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
+        "OPTIONS": {"timeout": 3, "transaction_mode": "IMMEDIATE"},
     }
 }
 AUTH_PASSWORD_VALIDATORS = [
@@ -63,7 +64,7 @@ USE_I18N = True
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["timetable.access.StaffToken"],
     "DEFAULT_PERMISSION_CLASSES": ["timetable.permissions.PublicReadStaffWrite"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
@@ -72,7 +73,7 @@ REST_FRAMEWORK = {
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-WHITENOISE_USE_FINDERS = not STATIC_ROOT.exists()
+WHITENOISE_USE_FINDERS = os.environ.get("DJANGO_ENV") != "production"
 
 PRODUCTION = os.environ.get("DJANGO_ENV", "local") == "production"
 TRUST_PROXY = os.environ.get("DJANGO_TRUST_PROXY") == "1"
@@ -92,4 +93,6 @@ if PRODUCTION:
     ):
         raise ImproperlyConfigured("Set one exact production host.")
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "300"))
+
+DATA_UPLOAD_MAX_MEMORY_SIZE = 262144

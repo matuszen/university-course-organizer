@@ -5,9 +5,11 @@ Adres bazowy to `/api/v1/`. Żądania zapisu przyjmują JSON. Odpowiedzi są w J
 
 ## Uwierzytelnianie
 
-`POST /api/v1/auth/token/` przyjmuje `username` i `password`, zwraca `token`.
-Token zachowuje ważność do usunięcia lub odtworzenia. Django udostępnia polecenie
-`drf_create_token -r NAZWA_UZYTKOWNIKA` do jego odtworzenia.
+`POST /api/v1/auth/token/` przyjmuje `username` i `password`, zwraca administratorowi
+`token` i `expires_in` (86400 sekund). Kolejne wydanie odwołuje poprzedni token.
+Zwykłe konto otrzymuje 403. Zmiana hasła, roli albo aktywności w panelu
+unieważnia wcześniejsze tokeny i sesje. Wylogowanie dotyczy jednej sesji.
+Własny token odwołasz w Zarządzaniu w sekcji Dostęp do API.
 
 ```sh
 curl -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
@@ -17,6 +19,17 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
 
 W kolejnych żądaniach podaj `Authorization: Token WARTOSC_TOKENU`. Przy wdrożeniu
 udostępniaj API przez HTTPS. Konto z `is_staff=True` może wykonywać zapis.
+
+## Wersje i kontakty
+
+Każdy rekord ma pole `version` od 1. Przy `PUT`, `PATCH` i `DELETE` przekaż
+wersję z odczytu w JSON albo w nagłówku `If-Match: "1"`. Nagłówek ma pierwszeństwo.
+Udany zapis podnosi wersję o jeden. Brak lub niezgodność wersji daje 409
+z `detail` i `current` zawierającym bieżący rekord. Przed ponowieniem porównaj zmiany.
+Usunięty obiekt zwraca 404. Te zasady dotyczą wszystkich sześciu zasobów.
+
+Lista i szczegóły prowadzących bez tokenu administratora pomijają `email`.
+Pozostają `id`, `version`, `first_name` i `last_name`.
 
 ## Zasoby
 
@@ -59,7 +72,7 @@ rekordów, numer kolejnej podaje się parametrem `page`. Zajęcia są sortowane 
 początku semestru, ID semestru, dnia, godziny i ID terminu. Pozostałe listy mają
 stały porządek według nazwy, nazwiska lub początku semestru oraz ID.
 
-`GET classes/?semester=1&weekday=1&lecturer=1&group=1` łączy podane filtry.
+`GET classes/?semester=1&weekday=1&lecturer=1&group=1&room=1` łączy podane filtry.
 Każdy z nich jest opcjonalny. Niepoprawna wartość lub nieistniejący identyfikator
 filtra zwraca `400`. Nieznane parametry są pomijane.
 
@@ -75,7 +88,7 @@ Uwzględniane są także kolidujące zajęcia z innych semestrów o wspólnych d
 | `401` | brak prawidłowego tokenu przy zapisie |
 | `403` | konto ma za małe uprawnienia |
 | `404` | brak wskazanego zasobu |
-| `409` | kolizja albo próba usunięcia używanego wpisu |
+| `409` | nieaktualna wersja, kolizja albo próba usunięcia używanego wpisu |
 | `503` | przekroczony czas oczekiwania na blokadę bazy |
 
 Błędy walidacji przypisane są do nazw pól lub `non_field_errors`. Błędy dostępu
@@ -93,8 +106,21 @@ zasobów. Przy usuwaniu używanego rekordu odpowiedź ma samo pole `detail`.
 
 ## Dostępność i ograniczenia
 
-POST na `/login/` i `/api/v1/auth/token/` ma wspólny limit 10 prób z adresu IP
+POST na `/login/` i `/api/v1/auth/token/` ma wspólny limit 10 prób na parę adres IP i login oraz 100 prób na IP
 na minutę zegarową. Kolejne żądania zwracają 429 z nagłówkiem `Retry-After: 60`.
 Podczas wdrożenia operacje zapisu mogą zwrócić 503. Publiczne `GET /healthz/`
 sprawdza odczyt tabeli semestrów i zwraca 200 lub 503 bez szczegółów awarii.
-Publiczna lista prowadzących obejmuje e-maile. Stosuj dane fikcyjne.
+Limit treści za proxy wynosi 256 KiB. Proxy może zwrócić 429 wcześniej.
+
+## Żądania interfejsu HTML
+
+Te operacje wymagają sesji administratora i CSRF. `POST /classes/validate/`
+przyjmuje formularz z polami `semester`, `weekday`, `start_time`, `end_time`
+oraz opcjonalnymi `room`, `lecturer`, `group` i `editing` (ID zajęć w tym semestrze).
+Zwraca JSON z mapą `errors` od pola do listy komunikatów. Nie zapisuje danych.
+
+`POST /manage/rooms/` i odpowiedniki pozostałych czterech słowników przyjmują
+tablicę JSON do 50 wierszy. Nowy wpis zawiera pola zasobu, edycja dodatkowo
+`id` i `version`, usunięcie tylko `id`, `version` i `delete: true`. Sukces zwraca
+`{"saved":true}`. Błąd cofa paczkę i zwraca `index` od zera, `errors` i ewentualnie
+`current`. Konta mają osobne formularze.
