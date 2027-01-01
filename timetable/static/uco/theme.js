@@ -25,7 +25,7 @@
     });
     document.addEventListener("DOMContentLoaded", () => {
         apply();
-        document.getElementById("theme").addEventListener("click", () => {
+        document.getElementById("theme")?.addEventListener("click", () => {
             choice = document.documentElement.dataset.bsTheme === "light" ? "dark" : "light";
             apply();
             try {

@@ -58,10 +58,10 @@ proxy może przekazywać żądania do tego adresu i obsługiwać HTTPS.
 ```sh
 docker ps --filter name=course-organizer
 docker logs --tail 100 course-organizer
-curl --fail http://127.0.0.1:8000/api/v1/semesters/
+curl --fail http://127.0.0.1:8000/healthz/
 ```
 
-Po poprawnym starcie API zwraca `200`. Na nowej bazie lista semestrów jest pusta.
+Po poprawnym starcie kontrola gotowości zwraca `200`. Na nowej bazie lista semestrów jest pusta.
 W logach powinny pojawić się komunikaty `Applying database migrations.`, wynik
 migracji, `Starting application.` oraz informacje o procesach Gunicorna.
 
@@ -71,7 +71,7 @@ Polecenia administracyjne wykonuje się wewnątrz działającego kontenera, z je
 konfiguracją i dostępem do tego samego wolumenu bazy.
 
 ```sh
-docker exec -it course-organizer python manage.py createsuperuser
+docker exec -it course-organizer python manage.py createsuperuser --username admin
 ```
 
 `createsuperuser` interaktywnie tworzy konto z uprawnieniami do zapisu przez API.
@@ -79,7 +79,7 @@ Zaloguj się do interfejsu i w Zarządzaniu dodaj pierwszy semestr oraz słownik
 Migracje nie wprowadzają zajęć.
 
 ```sh
-curl --fail 'http://127.0.0.1:8000/api/v1/classes/?weekday=1'
+curl --fail -H "Authorization: Token $TOKEN" 'http://127.0.0.1:8000/api/v1/classes/?weekday=1'
 ```
 
 Zasady uzyskania tokenu i zapisu danych opisuje [kontrakt API](api.md).

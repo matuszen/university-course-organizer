@@ -15,6 +15,7 @@
 {% if saved %}<div role="status" class="toast-note">Zapisano zmiany</div>{% endif %}
 {% if not sessions %}<p class="text-secondary">Brak zajęć w wybranym zakresie.</p>{% endif %}
 {% if week %}
+{% if user.is_staff %}<p class="small text-secondary">Kliknij wolne pole, aby dodać 90 minut, lub przeciągnij, aby wybrać zakres.</p>{% endif %}
 <div class="panel scroll" tabindex="0" aria-label="Tygodniowy plan zajęć">
 <div class="week" style="--height:{{ height }}px">
 <div class="axis"><strong>Godzina</strong>{% for hour in hours %}<div>{{ hour|stringformat:"02d" }}:00</div>{% endfor %}</div>

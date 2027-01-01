@@ -1,7 +1,7 @@
 # Założenia projektu
 
 System wspiera układanie i przeglądanie planu zajęć na uczelni. Student wyszukuje
-zajęcia grupy lub prowadzącego i sprawdza dostępność sal. Administrator układa plan
+zajęcia grupy lub prowadzącego. Administrator układa plan
 przez formularze lub API. Projekt bazuje na opisie Mateusza Nowaka i Łukasza Zawodzińskiego.
 
 ## Pierwsza wersja
@@ -11,7 +11,7 @@ ma jeden przedmiot, jednego prowadzącego, jedną grupę i jedną salę. Dni tyg
 mają numery 1–7, od poniedziałku do niedzieli. Godziny oznaczają lokalny czas
 uczelni w strefie Europe/Warsaw. Zajęcia zaczynają się i kończą tego samego dnia.
 
-Odczyt jest publiczny. Konto Django z `is_staff=True` może zmieniać dane po
+Odczyt wymaga uwierzytelnienia. Konto Django z `is_staff=True` może zmieniać dane po
 uwierzytelnieniu sesją w HTML lub tokenem w API. Zwykłe konto ma uprawnienia odczytu. Pierwsze konto tworzy się przez `createsuperuser`. Token przekazuje się w nagłówku `Authorization`.
 
 ## Dane
@@ -58,23 +58,19 @@ rozszerzenia zakresu. Obecny projekt udostępnia widoki Django, API i bazę SQLi
 
 ## Dostęp i dane
 
-Nowa instalacja ma pusty plan. Superużytkownik tworzy kolejne konta w zakładce
-Konta. Aktywny administrator z prawem `timetable.manage_accounts` może zarządzać
-kontami bez tego prawa. Własne konto i superużytkownicy są chronieni, więc osoba
-wykonująca zmianę pozostaje aktywnym zarządcą. Przy odwołaniu delegacji usuń także
-prawo odziedziczone przez grupę, jeżeli istnieje. Panel nie przyznaje delegacji.
-Uprawniony operator może przyznać prawo wskazanemu administratorowi w konsoli
-`uv run python manage.py shell` po decyzji superużytkownika.
+Nowa instalacja ma pusty plan. Pierwsze konto utwórz poleceniem
+`uv run python manage.py createsuperuser --username admin` i wybierz własne hasło.
+Każdy aktywny administrator może tworzyć, edytować i usuwać użytkowników
+oraz innych administratorów. Panel chroni konto wykonującego operację
+i superużytkowników Django. Usunięcie wymaga potwierdzenia na osobnej stronie.
+Usuwa też klucze konta, a historia zachowuje login wykonawcy.
 
-```python
-from django.contrib.auth.models import Permission, User
+Karta „Stan i historia” pokazuje objętość stron SQLite, w tym strony wolne
+do ponownego użycia, ostatnie 12 zdarzeń usługi (logowania, wylogowania,
+wybrane błędy HTTP) oraz historię zmian od wdrożenia. Obejmuje zapisy planu
+i słowników z interfejsu oraz API, operacje na kontach i kluczach.
+Zmiany wykonywane bezpośrednio w bazie nie trafiają do tej historii.
 
-account = User.objects.get(username="LOGIN", is_active=True, is_staff=True)
-right = Permission.objects.get(content_type__app_label="timetable", codename="manage_accounts")
-account.user_permissions.add(right)
-```
-
-Odwołanie bezpośredniego nadania wykonuje `account.user_permissions.remove(right)`.
 Role, aktywność i hasła zmieniaj przez panel. Masowe aktualizacje ORM lub SQL
 pomijają sygnały unieważniające dostęp. Historię operacji panelu przechowuje
 `AccountEvent` z identyfikatorami, czasem i wynikiem. Tokeny opisuje [API](api.md).
@@ -83,10 +79,10 @@ pomijają sygnały unieważniające dostęp. Historię operacji panelu przechowu
 
 Semestr z linku ma pierwszeństwo przed zapamiętanym, aktualnym i najnowszym.
 W przypadku remisu pierwszeństwo ma późniejszy początek, następnie większe ID.
-Gość zachowuje wybór w sesji. Zalogowany użytkownik ma własne preferencje.
+Zalogowany użytkownik ma własne preferencje.
 Plan oferuje tydzień i listę, wspólne filtry grupy, sali i prowadzącego oraz
 szczegóły terminu. Godziny w formularzach mają postać HH:MM. Administrator
-otwiera okno z planu, szczegółów lub wyników wyszukiwania sal. Podgląd po 300 ms
+otwiera okno z planu lub szczegółów. Podgląd po 300 ms
 sprawdza już wybrane zasoby. Zapis niezależnie sprawdza cały termin w transakcji.
 
 Zakładki zarządzania pokazują po 30 wpisów. Zmiany w pięciu słownikach są

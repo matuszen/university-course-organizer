@@ -3,7 +3,7 @@ from datetime import timedelta
 from threading import Barrier
 
 import pytest
-from django.contrib.auth.models import Permission, User
+from django.contrib.auth.models import User
 from django.core.management import get_commands
 from django.db import close_old_connections, connection
 from django.test import Client
@@ -28,7 +28,7 @@ def test_empty_install_and_existing_data(client, staff):
     assert "seed_demo" not in get_commands()
     assert not Semester.objects.exists()
     assert not ClassSession.objects.exists()
-    assert client.get("/rooms/available/").context["rooms"] is None
+
     client.force_login(staff)
     assert "Dodaj pierwszy semestr" in client.get("/").content.decode()
     original = Room.objects.create(name="Pierwotna")
@@ -39,7 +39,6 @@ def test_empty_install_and_existing_data(client, staff):
 
 def test_contacts(client, payload, staff):
     for user in [
-        None,
         User.objects.create_user("reader"),
         staff,
         User.objects.create_superuser("root"),
@@ -72,8 +71,6 @@ def test_token_rotation_and_expiry(client, staff):
 def test_management_access_and_revocation(client, staff):
     path = "/manage/accounts/"
     client.force_login(staff)
-    assert client.get(path).status_code == 403
-    staff.user_permissions.add(Permission.objects.get(codename="manage_accounts"))
     assert client.get(path).status_code == 200
     root = User.objects.create_superuser("chief")
     for user in (root, staff):
@@ -261,10 +258,8 @@ def test_html_version_conflict_and_retry(client, staff, payload):
 
 def test_token_self_service_and_access_boundaries(client, staff):
     token = Token.objects.create(user=staff)
-    assert client.post("/account/revoke/").status_code == 403
     client.force_login(staff)
-    assert client.get("/account/revoke/").status_code == 405
-    assert client.post("/account/revoke/").status_code == 302
+    assert client.post("/manage/tokens/", {"revoke": "legacy"}).status_code == 302
     assert not Token.objects.filter(pk=token.pk).exists()
 
 
@@ -276,8 +271,15 @@ def test_session_and_login_lock(client, payload):
 
     with patch("timetable.guard.attempts_remaining", side_effect=OperationalError("locked")):
         assert client.post("/login/").status_code == 503
+    user = User.objects.create_user("locked", password="test-password")
+    client.force_login(user)
     with patch("django.contrib.sessions.backends.db.SessionStore.save", side_effect=UpdateError):
-        assert client.get("/", {"semester": payload["semester"]}).status_code == 503
+        assert (
+            client.post(
+                "/login/", {"username": user.username, "password": "test-password"}
+            ).status_code
+            == 503
+        )
 
 
 def test_final_dates_batch(client, staff, payload):
@@ -334,3 +336,74 @@ def test_migration_preserves_existing_schedule():
         MigrationExecutor(connection).migrate(after)
     assert ClassSession.objects.values().get(pk=item.pk) == dict(old, version=1)
     validate_schedule()
+
+
+def test_named_keys(client, staff, payload):
+    from timetable.models import ApiKey
+
+    url = "/manage/tokens/"
+    client.force_login(staff)
+
+    def issue(scope, days=1):
+        expires = timezone.localtime() + timedelta(days=days)
+        return client.post(
+            url, dict(scope=scope, name="Integracja", expires=expires.strftime("%Y-%m-%dT%H:%M"))
+        )
+
+    assert issue("read", -1).context["form"].errors["expires"]
+    read = issue("read").context["secret"]
+    write = issue("write").context["secret"]
+    assert read not in client.get(url).content.decode()
+    key = ApiKey.objects.get(digest=ApiKey.hash_key(read))
+    api = type(client)()
+    api.credentials(HTTP_AUTHORIZATION=f"Token {read}")
+    assert api.get("/api/v1/classes/").status_code == 200
+    assert api.post("/api/v1/classes/", payload).status_code == 403
+    client.force_login(User.objects.create_user("other", is_staff=True))
+    assert client.post(url, {"revoke": key.pk}).status_code == 404
+    client.force_login(staff)
+    assert client.post(url, {"revoke": key.pk}).status_code == 302
+    assert api.get("/api/v1/classes/").status_code == 401
+    api.credentials(HTTP_AUTHORIZATION=f"Token {write}")
+    assert api.post("/api/v1/classes/", payload).status_code == 201
+    ApiKey.objects.update(expires=timezone.now())
+    assert api.get("/api/v1/classes/").status_code == 401
+    issue("write")
+    staff.is_staff = False
+    staff.save()
+    assert not ApiKey.objects.filter(revoked=None).exists()
+
+
+def test_peer_delete_and_activity(client, staff, payload):
+    client.force_login(staff)
+    peer = User.objects.create_user("second", is_staff=True)
+    url = f"/manage/accounts/{peer.pk}/"
+    assert (
+        client.post(url + "edit/", dict(role="reader", active="on", version=0)).status_code == 302
+    )
+    assert client.get(url + "delete/").status_code == 200
+    assert client.post(url + "delete/", {"version": 0}).status_code == 409
+    assert client.post(url + "delete/", {"version": 1}).status_code == 302
+    assert not User.objects.filter(pk=peer.pk).exists()
+    assert client.post(f"/manage/accounts/{staff.pk}/delete/", {"version": 0}).status_code == 403
+    assert client.post("/classes/new/", payload).status_code == 302
+    pk = ClassSession.objects.get().pk
+    assert (
+        client.post(f"/classes/{pk}/edit/", dict(payload, version=1, weekday=2)).status_code == 302
+    )
+    assert client.post(f"/classes/{pk}/delete/", {"version": 2}).status_code == 302
+    body = client.get("/manage/activity/").content.decode()
+    for word in (
+        "SQLite",
+        "Logowanie",
+        "Dodano",
+        "Edytowano",
+        "Usunięto",
+        "Bazy danych",
+        "second",
+        "admin",
+    ):
+        assert word in body
+    client.force_login(User.objects.create_user("viewer"))
+    for kind in ("activity", "tokens", "accounts"):
+        assert client.get(f"/manage/{kind}/").status_code == 403

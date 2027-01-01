@@ -23,7 +23,7 @@ uv run pytest tests/test_api.py -k concurrent -v
 uv run pytest tests/test_organizer.py -v
 ```
 
-Testy API sprawdzają publiczny odczyt, pobieranie tokenu, odmowę zapisu dla konta
+Testy API sprawdzają blokadę anonimowego odczytu, pobieranie tokenu, odmowę zapisu dla konta
 zwykłego użytkownika oraz CRUD administratora. Osobne przypadki obejmują kolizje
 sali, prowadzącego i grupy, przylegające godziny, cofnięcie nieudanej edycji,
 filtry, dostępność sal i ochronę używanych rekordów.
@@ -57,7 +57,7 @@ docker run --rm -p 8000:8000 -v course-test:/data \
 
 Ścieżka `/tmp/plan-check.sqlite3` powinna być nową bazą przeznaczoną do testu.
 W osobnym terminalu pobierz `http://127.0.0.1:8000/api/v1/semesters/`.
-Oczekiwane są kod `200` i pusta lista w `results`. Po ponownym uruchomieniu
+Bez tokenu oczekiwany jest kod `401`. Po ponownym uruchomieniu
 kontenera z tym samym wolumenem zapisane dane powinny nadal istnieć.
 
 GitHub Actions wykonuje kontrolę jakości i migracji dla zmian do `main`.
@@ -68,7 +68,7 @@ w [instrukcji kontenera](kontener.md#kontrola-podatności-obrazu).
 
 ## Widoki HTML
 
-`tests/test_web.py` sprawdza publiczny plan i dostępność sal, filtrowanie,
+`tests/test_web.py` sprawdza logowanie do planu, filtrowanie,
 tworzenie i usuwanie terminów oraz wycofanie kolidującej edycji.
 Obejmuje też uprawnienia administratora, ochronę CSRF i metodę wylogowania.
 

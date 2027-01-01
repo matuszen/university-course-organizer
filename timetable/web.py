@@ -15,8 +15,9 @@ from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import APIException
 
-from .access import current_staff, manages
+from .access import current_staff
 from .accounts import accounts
+from .dashboard import changed, dashboard
 from .grid import batch
 from .models import AccountState, ClassSession, Lecturer, Room, Semester, StudentGroup, Subject
 from .serializers import (
@@ -27,9 +28,8 @@ from .serializers import (
     RoomSerializer,
     SemesterSerializer,
     SubjectSerializer,
-    TimeWindowSerializer,
 )
-from .services import ScheduleConflict, available_rooms, check_version, collisions, save_resource
+from .services import ScheduleConflict, check_version, collisions, save_resource
 
 DAYS = [
     (1, "Poniedziałek"),
@@ -66,26 +66,6 @@ class FilterForm(forms.Form):
     )
 
 
-class WindowForm(forms.Form):
-    weekday = forms.TypedChoiceField(choices=DAYS, coerce=int, label="Dzień")
-    start_time = forms.TimeField(
-        label="Od",
-        input_formats=["%H:%M"],
-        widget=forms.TimeInput(
-            format="%H:%M",
-            attrs={"placeholder": "HH:MM", "pattern": "[0-9]{2}:[0-9]{2}", "inputmode": "numeric"},
-        ),
-    )
-    end_time = forms.TimeField(
-        label="Do",
-        input_formats=["%H:%M"],
-        widget=forms.TimeInput(
-            format="%H:%M",
-            attrs={"placeholder": "HH:MM", "pattern": "[0-9]{2}:[0-9]{2}", "inputmode": "numeric"},
-        ),
-    )
-
-
 class SessionForm(forms.ModelForm):
     class Meta:
         model = ClassSession
@@ -102,22 +82,8 @@ class SessionForm(forms.ModelForm):
         widgets = {
             "semester": forms.HiddenInput(),
             "weekday": forms.Select(choices=[("", "Wybierz dzień"), *DAYS]),
-            "start_time": forms.TimeInput(
-                format="%H:%M",
-                attrs={
-                    "placeholder": "HH:MM",
-                    "pattern": "[0-9]{2}:[0-9]{2}",
-                    "inputmode": "numeric",
-                },
-            ),
-            "end_time": forms.TimeInput(
-                format="%H:%M",
-                attrs={
-                    "placeholder": "HH:MM",
-                    "pattern": "[0-9]{2}:[0-9]{2}",
-                    "inputmode": "numeric",
-                },
-            ),
+            "start_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+            "end_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
         }
         field_classes = {
             name: ResourceChoice for name in ("semester", "subject", "lecturer", "room", "group")
@@ -154,12 +120,8 @@ RESOURCES = {
 
 def header(request, forced=None, screen="Plan zajęć"):
     terms = list(Semester.objects.order_by("-start_date", "-id"))
-    state = (
-        AccountState.objects.filter(user=request.user).first()
-        if request.user.is_authenticated
-        else None
-    )
-    prefs = state.preferences.copy() if state else request.session.get("preferences", {}).copy()
+    state = AccountState.objects.filter(user=request.user).first()
+    prefs = state.preferences.copy() if state else {}
     today = timezone.localdate()
     selected = forced
     for value in (request.GET.get("semester"), prefs.get("semester")):
@@ -179,13 +141,10 @@ def header(request, forced=None, screen="Plan zajęć"):
         and selected
         and not (request.path.startswith("/classes/") and not forced)
     ):
-        if request.user.is_authenticated:
-            if not state or prefs != state.preferences:
-                AccountState.objects.update_or_create(
-                    user=request.user, defaults={"preferences": prefs}
-                )
-        elif request.GET and request.session.get("preferences") != prefs:
-            request.session["preferences"] = prefs
+        if not state or prefs != state.preferences:
+            AccountState.objects.update_or_create(
+                user=request.user, defaults={"preferences": prefs}
+            )
     suffix = f"?semester={selected.pk}" if selected else ""
     return dict(terms=terms, term=selected, suffix=suffix, screen=screen, prefs=prefs)
 
@@ -205,14 +164,6 @@ def detail(request, pk):
         pk=pk,
     )
     back = plan_url(request, item.semester)
-    window = urlencode(
-        dict(
-            semester=item.semester_id,
-            weekday=item.weekday,
-            start_time=item.start_time.strftime("%H:%M"),
-            end_time=item.end_time.strftime("%H:%M"),
-        )
-    )
     return render(
         request,
         "timetable/detail.html",
@@ -220,7 +171,6 @@ def detail(request, pk):
             header(request, item.semester, "Szczegóły zajęć"),
             session=item,
             day=dict(DAYS)[item.weekday],
-            window=window,
             query=back.split("?")[1],
             back=back,
         ),
@@ -289,24 +239,6 @@ def plan(request):
         saved=request.GET.get("saved"),
     )
     return render(request, "timetable/plan.html", context)
-
-
-def rooms(request):
-    context = header(request, screen="Wolne sale")
-    term = context["term"]
-    submitted = any(k in request.GET for k in ("search", "start_time", "end_time"))
-    params = {k: request.GET[k] for k in WindowForm.base_fields if k in request.GET}
-    form = WindowForm(params if submitted else None, initial=params, auto_id="window_%s")
-    result = None
-    if term and form.is_bound and form.is_valid():
-        params["semester"] = term.pk
-        serializer = TimeWindowSerializer(data=params)
-        if serializer.is_valid():
-            result = available_rooms(**serializer.validated_data)
-        else:
-            errors(form, serializer.errors)
-    context.update(form=style(form), rooms=result, window=urlencode(params))
-    return render(request, "timetable/rooms.html", context)
 
 
 def conflict_messages(conflicts):
@@ -395,6 +327,7 @@ def write(request, form, serializer_type, instance, context, deleting=False):
                     ]
                     raise
             if deleting:
+                changed(request.user, instance, "Usunięto")
                 instance.delete()
                 return True
             if serializer_type is ClassSessionSerializer:
@@ -409,7 +342,9 @@ def write(request, form, serializer_type, instance, context, deleting=False):
             if form.is_valid():
                 serializer = serializer_type(instance=instance, data=data)
                 serializer.is_valid(raise_exception=True)
-                return save_resource(serializer)
+                item = save_resource(serializer)
+                changed(request.user, item, "Edytowano" if instance else "Dodano")
+                return item
     except ProtectedError:
         form.add_error(None, "Ten wpis jest używany przez zajęcia w planie.")
     except APIException as exc:
@@ -426,15 +361,16 @@ def write(request, form, serializer_type, instance, context, deleting=False):
 @user_passes_test(staff_access)
 def manage(request, kind="semesters", pk=None, action="list"):
     links = {k: v[0] for k, v in RESOURCES.items()}
-    if manages(request.user):
-        links["accounts"] = "Konta"
-    if kind == "accounts" and kind not in links:
-        raise PermissionDenied
+    links.update(accounts="Konta", tokens="Tokeny API", activity="Stan i historia")
     if kind not in links:
         raise Http404
     context = header(request, screen=links[kind])
     target = reverse("manage-list", args=[kind]) + context["suffix"]
     context.update(links=links, kind=kind, title=links[kind], action=action, return_url=target)
+    if kind in ("tokens", "activity"):
+        if action != "list":
+            raise Http404
+        return dashboard(request, context)
     if kind == "accounts":
         return accounts(request, context, pk, action)
     serializer = RESOURCES[kind][1]

@@ -145,10 +145,10 @@ def probe(host):
     for base in (f"http://127.0.0.1:{PORT}", f"https://{host}"):
         for path, marker in (
             ("/healthz/", b'"ok"'),
-            ("/", b"Plan zaj"),
+            ("/login/", b'name="username"'),
             ("/static/uco/plan.css", b".lesson"),
             ("/static/uco/bootstrap.min.css", b"Bootstrap"),
-            ("/api/v1/semesters/", b'"results"'),
+            ("/static/uco/organizer.js", b"openDialog"),
         ):
             req = Request(base + path)
             req.add_header(

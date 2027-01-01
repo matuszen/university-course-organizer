@@ -113,10 +113,10 @@ jobs:
             -e DJANGO_SECRET_KEY=test-container-secret \
             "$IMAGE:${{ github.sha }}"
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8000/api/v1/semesters/ > /tmp/response.json; then
-              python -c 'import json; data = json.load(open("/tmp/response.json")); assert data["count"] == 0'
+            if curl -fsS http://127.0.0.1:8000/login/ | grep -q 'name="username"'; then
+              test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/semesters/)" = 401
               curl -fsS http://127.0.0.1:8000/healthz/ | grep -q "ok"
-              curl -fsS http://127.0.0.1:8000/ | grep -q "Plan zajęć"
+              test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/)" = 302
               curl -fsS http://127.0.0.1:8000/static/uco/plan.css | grep -q "lesson"
               curl -fsS http://127.0.0.1:8000/static/uco/bootstrap.min.css -o /tmp/bootstrap.css
               test -s /tmp/bootstrap.css

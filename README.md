@@ -17,7 +17,7 @@ Wymagane są Python 3.12 i uv. Polecenia wykonuje się z katalogu repozytorium.
 ```sh
 uv sync --locked
 uv run python manage.py migrate
-uv run python manage.py createsuperuser
+uv run python manage.py createsuperuser --username admin
 uv run python manage.py runserver
 ```
 
@@ -79,20 +79,17 @@ w profilu przeglądarki i obowiązuje także po wylogowaniu.
 
 W nagłówku wybierz semestr. Plan otwiera tydzień, który można filtrować
 po grupie, prowadzącym i sali lub przełączyć na listę. Kliknij zajęcia, aby
-otworzyć szczegóły. Administrator może zacząć rezerwację od wolnego pola
-lub wyniku wyszukiwania sal. Walidacja podczas wpisywania pokazuje kolizje
-przy konkretnych polach. Godziny wpisuj w formacie 24-godzinnym `HH:MM`.
+otworzyć szczegóły. Kliknięcie wolnego pola wybiera 90 minut, przeciągnięcie
+zaznacza zakres co 15 minut w jednym dniu. W formularzu możesz zmienić czas
+z dokładnością do minuty. Kolizje pojawiają się przy odpowiednich polach.
 
-Konta użytkowników i administratorów tworzy superużytkownik albo administrator
-z prawem `timetable.manage_accounts`. Sposób nadania prawa opisuje
-[specyfikacja](docs/specyfikacja.md). Zwykłe karty jednej przeglądarki dzielą
-sesję. Do jednoczesnej pracy na różnych kontach użyj osobnych profili.
+Plan wymaga logowania. Każdy administrator może zarządzać innymi kontami
+poza superużytkownikami Django. W Zarządzaniu znajdziesz również własne tokeny
+API oraz kartę „Stan i historia” z rozmiarem pliku SQLite, logami i zmianami.
+Szczegóły zawiera [specyfikacja](docs/specyfikacja.md).
 
-**Zmiana kontraktu API**. Aktualizacja i usunięcie wymagają wersji rekordu.
-Tokeny administratorów wygasają po 24 godzinach. Publiczny odczyt planu obejmuje
-nazwiska prowadzących. Adresy e-mail są widoczne wyłącznie dla administratorów.
-Przed wdrożeniem sprawdź stare konta, unieważnij dawne tokeny i potwierdź
-zakres publikacji danych.
+**Zmiana kontraktu API**. Odczyt i zapis wymagają tokenu. Aktualizacja i usunięcie
+wymagają wersji rekordu. Wyszukiwanie wolnych sal pozostaje dostępne przez API.
 
 ## Wdrożenie i odbiór
 

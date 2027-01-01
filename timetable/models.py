@@ -101,3 +101,34 @@ class AccountEvent(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     operation = models.CharField(max_length=20)
     success = models.BooleanField()
+
+
+class ApiKey(models.Model):
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE)
+    name = models.CharField("Nazwa klucza", max_length=60)
+    digest = models.CharField(max_length=64, unique=True)
+    scope = models.CharField(
+        "Uprawnienia",
+        max_length=10,
+        choices=[("read", "Tylko odczyt"), ("write", "Odczyt i zapis")],
+        default="read",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+    expires = models.DateTimeField("Wygaśnięcie (czas polski)")
+    revoked = models.DateTimeField(null=True)
+
+    @staticmethod
+    def hash_key(key):
+        import hashlib
+
+        return hashlib.sha256(key.encode()).hexdigest()
+
+
+class Activity(models.Model):
+    created = models.DateTimeField(auto_now_add=True)
+    actor = models.CharField(max_length=150)
+    message = models.TextField()
+    service = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-id"]

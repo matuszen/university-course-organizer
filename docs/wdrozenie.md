@@ -75,7 +75,7 @@ journalctl -u uco-deploy.service -n 50
 cat /var/lib/uco/current
 docker inspect -f '{{.Config.Image}}' uco-web
 docker exec uco-web python manage.py check --deploy
-docker exec -it uco-web python manage.py createsuperuser
+docker exec -it uco-web python manage.py createsuperuser --username admin
 ```
 
 Porównaj SHA z GitHub i digest z GHCR. Sprawdź logowanie, formularz

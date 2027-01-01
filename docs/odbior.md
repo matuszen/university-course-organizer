@@ -1,6 +1,13 @@
 # Odbiór Organizera zajęć
 
-## Wyniki lokalne po przebudowie
+## Prywatny plan i panel administratora
+
+Lokalnie przeszły 74 testy pytest i scenariusz Chromium. Sprawdzono m.in.
+obowiązek logowania, zakresy kluczy API, usuwanie kont, historię zajęć,
+wybór 90 minut kliknięciem i zaznaczanie przedziału przeciągnięciem.
+Zrzuty poniżej pochodzą z bazy testowej.
+
+## Poprzedni odbiór przed wprowadzeniem prywatnego planu
 
 | Próba | Wynik |
 | --- | --- |

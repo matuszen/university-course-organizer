@@ -66,11 +66,12 @@ for phase in startup restart; do
         sleep 1
     done
     probe /healthz/ | grep -q '"ok"'
-    probe / | grep -q 'Plan zajęć'
+    probe /login/ | grep -q 'name="username"'
     probe /static/uco/plan.css | grep -q '.lesson'
     probe /static/uco/bootstrap.min.css >/dev/null
-    probe /api/v1/classes/ | grep -q '"count":'
-    probe /api/v1/semesters/ | grep -q '"count":'
+    for path in /api/v1/classes/ /api/v1/semesters/; do
+        test "$(curl -s -H 'Host: example.org' -H 'X-Forwarded-Proto: https' -o /dev/null -w '%{http_code}' "$base$path")" = 401
+    done
     verify
 done
 printf '%s\n' 'Migration failure, recovery and restart verified.'

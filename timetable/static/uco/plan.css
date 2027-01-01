@@ -140,3 +140,11 @@ main form.card input:not([type=hidden]){display:block;width:100%;border:1px soli
 [data-bs-theme=dark] tr.deleted{background:#502735}
 [data-bs-theme=dark] :is(td small,.remove,.errorlist,.text-danger),[data-bs-theme=dark] #modal .text-danger{color:#ffabb5!important}
 [data-bs-theme=dark] dialog::backdrop{background:#030918ad}
+.login{min-height:94dvh;display:grid;place-items:center}
+.login form{width:min(100%,390px);min-width:0;box-shadow:0 12px 40px #14213c12}
+.login .brand{margin-bottom:10px}
+body:has(#add) .day{touch-action:pan-x;user-select:none}
+.selection{position:absolute;inset-inline:3px;z-index:3;pointer-events:none;border:1px solid var(--accent);border-radius:7px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font:600 13px/1.1 system-ui;padding-inline:5px;overflow:hidden}
+.editor input[type=time]{cursor:pointer;font-variant-numeric:tabular-nums}
+.editor input[type=time]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.8}
+progress{accent-color:var(--accent)}

@@ -65,7 +65,7 @@ USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["timetable.access.StaffToken"],
-    "DEFAULT_PERMISSION_CLASSES": ["timetable.permissions.PublicReadStaffWrite"],
+    "DEFAULT_PERMISSION_CLASSES": ["timetable.permissions.AuthenticatedAccess"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 100,

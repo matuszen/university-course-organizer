@@ -13,17 +13,18 @@ def create_session(data):
     return serializer.save()
 
 
-def test_public_plan_and_rooms(payload):
+def test_private_plan(payload, django_user_model):
     session = create_session(payload)
-    Room.objects.create(name="205")
     client = Client()
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Bazy danych" in response.content.decode()
-    response = client.get("/rooms/available/", payload)
-    assert [room.name for room in response.context["rooms"]] == ["205"]
+    for path in ("/", f"/classes/{session.pk}/", "/manage/"):
+        response = client.get(path, follow=True)
+        assert response.redirect_chain[0][0].startswith("/login/")
+        assert "Bazy danych" not in response.content.decode()
+        assert "Zimowy" not in response.content.decode()
+    client.force_login(django_user_model.objects.create_user("reader"))
+    assert "Bazy danych" in client.get("/").content.decode()
     assert not client.get("/", {"group": 999}).context["form"].is_valid()
-    assert session.pk
+    assert client.get("/rooms/available/").status_code == 404
 
 
 def test_edit_collision_rolls_back(payload, staff):
@@ -61,23 +62,22 @@ def test_permissions_and_csrf(payload, django_user_model, staff):
 
 def test_empty_and_create(payload, staff):
     client = Client()
+    client.force_login(staff)
     assert "Brak zajęć" in client.get("/").content.decode()
     client.force_login(staff)
     assert client.post("/classes/new/", payload).status_code == 302
     assert ClassSession.objects.count() == 1
 
 
-def test_empty_database():
-    response = Client().get("/")
+def test_empty_database(client, django_user_model):
+    client.force_login(django_user_model.objects.create_user("reader"))
+    response = client.get("/")
     assert response.status_code == 200
     assert "Plan nie jest jeszcze dostępny" in response.content.decode()
 
 
-def test_invalid_window_and_login(payload, staff):
+def test_login(staff):
     client = Client()
-    response = client.get("/rooms/available/", {**payload, "end_time": "09:00"})
-    assert response.context["form"].errors["end_time"]
-    assert response.context["rooms"] is None
     assert (
         client.post(
             "/login/", {"username": staff.username, "password": "test-password"}
@@ -89,14 +89,12 @@ def test_invalid_window_and_login(payload, staff):
     assert client.get("/classes/new/").status_code == 302
 
 
-def test_active_navigation_and_24_hour_fields(payload):
-    client = Client()
+def test_active_navigation_and_time_fields(payload, staff, client):
+    client.force_login(staff)
     plan = client.get("/").content.decode()
-    rooms = client.get("/rooms/available/").content.decode()
     assert 'aria-current="page" href="/?semester=1"' in plan
-    assert 'aria-current="page" href="/rooms/available/?semester=1"' in rooms
-    assert 'placeholder="HH:MM"' in rooms
-    assert 'type="time"' not in rooms
+    assert "Wolne sale" not in plan
+    assert client.get("/classes/new/").content.decode().count('type="time"') == 2
 
 
 def test_detail_and_filter_navigation(payload, staff):
@@ -104,6 +102,7 @@ def test_detail_and_filter_navigation(payload, staff):
     client = Client()
     url = f"/classes/{session.pk}/"
     query = "?semester=999&weekday=1&group=1&next=https://example.org"
+    client.force_login(staff)
     response = client.get(url + query)
     assert response.status_code == 200
     assert "Bazy danych" in response.content.decode()
@@ -117,15 +116,6 @@ def test_detail_and_filter_navigation(payload, staff):
     assert f"semester={session.semester_id}" in target
     assert "group=1" in target and "next" not in target
     assert "group=1" in client.post(url + "delete/" + query, {"version": 2}).url
-
-
-def test_window_only_validates_on_search(payload):
-    query = {"semester": payload["semester"], "weekday": 2}
-    client = Client()
-    form = client.get("/rooms/available/", query).context["form"]
-    assert not form.is_bound and form["weekday"].value() == "2"
-    form = client.get("/rooms/available/", {**query, "search": 1}).context["form"]
-    assert "start_time" in form.errors
 
 
 def test_manage_from_empty_database(staff, django_user_model):
@@ -188,7 +178,7 @@ def test_room_prefill_and_parallel_week(payload, staff):
     client = Client()
     client.force_login(staff)
     query = {**payload, "room": room.pk}
-    assert "room=" in client.get("/rooms/available/", payload).content.decode()
+
     form = client.get("/classes/new/", query).context["form"]
     assert form["room"].value() == str(room.pk)
     create_session(

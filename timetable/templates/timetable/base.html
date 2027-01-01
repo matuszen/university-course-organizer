@@ -11,11 +11,10 @@
 <script defer src="{% static 'uco/organizer.js' %}"></script>
 </head>
 <body>
-<header><div class="wrap bar">
+{% if user.is_authenticated %}<header><div class="wrap bar">
 <a class="brand" href="/{{ suffix }}"><img width="34" height="34" alt="" src="{% static 'uco/calendar.svg' %}"> Organizer zajęć</a>
 <nav class="tabs" aria-label="Główna">
 <a {% if request.path == '/' or '/classes/' in request.path %}aria-current="page"{% endif %} href="/{{ suffix }}">Plan zajęć</a>
-<a {% if '/rooms/available/' in request.path %}aria-current="page"{% endif %} href="/rooms/available/{{ suffix }}">Wolne sale</a>
 {% if user.is_staff %}<a {% if '/manage/' in request.path %}aria-current="page"{% endif %} href="/manage/{{ suffix }}">Zarządzanie</a>{% endif %}
 </nav>
 {% if terms %}
@@ -24,7 +23,7 @@
 {% for s in terms %}<option value="{{ s.pk }}" {% if s.pk == term.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
 </select>
 {% if request.path == '/' %}<input type="hidden" name="view" value="{% if week %}week{% else %}list{% endif %}">{% endif %}
-{% if request.path == '/' or request.path == '/rooms/available/' %}{% for field in form %}{% if field.value and not field.errors %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">{% endif %}{% endfor %}{% endif %}
+{% if request.path == '/' %}{% for field in form %}{% if field.value and not field.errors %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">{% endif %}{% endfor %}{% endif %}
 <noscript><button>Zmień</button></noscript></form>
 {% endif %}
 <button type="button" id="theme" hidden aria-label="Ciemny motyw" aria-pressed="false">
@@ -32,10 +31,8 @@
 <path class="moon" d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/>
 <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
 </svg></button>
-{% if user.is_authenticated %}
 <form method="post" class="identity" action="{% url 'logout' %}">{% csrf_token %}<span>{{ user.username }}</span><button aria-label="Wyloguj" title="Wyloguj"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></button></form>
-{% else %}<a class="login" href="/login/?semester={{ term.pk }}&amp;next={{ request.path|urlencode }}{{ suffix|urlencode }}">Zaloguj się</a>{% endif %}
-</div></header>
+</div></header>{% endif %}
 <main class="wrap">{% block content %}{% endblock %}</main>
 <dialog id="modal" aria-label="Zajęcia"><button class="btn-close" aria-label="Zamknij"></button><div id="body"></div></dialog>
 <dialog id="leave" aria-label="Niezapisane zmiany"><h2>Masz niezapisane zmiany</h2><form method="dialog" class="bar"><button class="btn btn-primary" value="save">Zapisz</button><button class="btn btn-outline-danger" value="discard">Odrzuć</button><button class="btn" value="cancel">Wróć</button></form></dialog>

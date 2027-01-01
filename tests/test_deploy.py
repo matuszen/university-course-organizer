@@ -110,7 +110,7 @@ def test_probe_identifies_application(monkeypatch):
         response.__enter__.return_value = response
         response.status = 200
         response.url = request.full_url
-        response.read.return_value = b'"ok" Plan zaj .lesson Bootstrap "results"'
+        response.read.return_value = b'"ok" name="username" openDialog .lesson Bootstrap "results"'
         return response
 
     monkeypatch.setattr(deploy, "urlopen", fetch)

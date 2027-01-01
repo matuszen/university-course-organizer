@@ -5,8 +5,7 @@ i uruchom serwer według README. Wprowadź dane ręcznie. Używaj fikcyjnych dan
 
 ## Start i uprawnienia
 
-1. Bez logowania sprawdź komunikat o niedostępnym planie. Wyszukiwanie sal
-   i dodawanie terminu mają być niedostępne.
+1. Bez logowania sprawdź czy widoczny jest wyłącznie formularz logowania.
 2. Zaloguj się jako superużytkownik. Utwórz dwa semestry o różnych zakresach.
    Wpisz po dwa zasoby w każdym słowniku. Zapisz i odśwież.
 3. W Kontach sprawdź odrzucenie słabego hasła i różnego powtórzenia. Załóż konto
@@ -16,7 +15,7 @@ i uruchom serwer według README. Wprowadź dane ręcznie. Używaj fikcyjnych dan
 5. Otwórz formularz administratora w dwóch kartach. W pierwszej zmień konto.
    Próba zapisu starego formularza w drugiej wymaga odświeżenia.
 6. Sprawdź wygaśnięcie sesji i tokenu po zmianie roli lub hasła, także po
-   przywróceniu uprawnień. Administrator bez delegacji nie widzi Kont.
+   przywróceniu uprawnień. Drugi administrator może edytować i usuwać inne konta.
 
 ## Plan, sale i klawiatura
 
@@ -30,7 +29,7 @@ i uruchom serwer według README. Wprowadź dane ręcznie. Używaj fikcyjnych dan
    pojawić się błąd. Sprawdź zmianę dnia, styk godzin i edycję własnego terminu.
    Wyłącz sieć, zmień pole i ponów walidację po przywróceniu połączenia.
 5. Sprawdź salę w nakładającym się semestrze oraz poza zakresem wspólnych dni.
-   Kliknij wolną salę i zapisz termin z uzupełnionym miejscem i czasem.
+   Kliknij pole i sprawdź 90 minut. Przeciągnij w górę i w dół w jednym dniu.
 6. Powtórz edycję i usunięcie bez JavaScript. Sprawdź też odmowę zapisu po
    skasowaniu wybranego semestru w osobnej sesji.
 

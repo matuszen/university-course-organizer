@@ -1,0 +1,10 @@
+<section class="panel p-4 mt-4">
+<h2>Baza danych SQLite</h2>
+<div class="bar mt-3"><strong>{{ used|filesizeformat }} w użyciu</strong> · {{ free|filesizeformat }} do ponownego użycia · Plik {{ total|filesizeformat }}</div>
+<progress class="w-100" aria-label="Wykorzystanie pliku bazy" value="{{ used }}" max="{{ total }}"></progress>
+<h2 class="heading">Logi usługi</h2>
+{% for log in logs %}<div class="mb-1">{{ log.created|date:"d.m.Y H:i:s" }} · {{ log.actor }} · {{ log.message }}</div>{% empty %}Brak zdarzeń.{% endfor %}
+<h2 class="heading">Historia działań</h2>
+<div class="scroll"><table><thead><tr><th>Data</th><th>Użytkownik</th><th>Działanie</th></tr></thead>
+<tbody>{% for event in page %}<tr><td>{{ event.created|date:"d.m.Y H:i:s" }}</td><td>{{ event.actor }}</td><td>{{ event.message }}</td></tr>{% empty %}<tr><td colspan="3">Brak zmian.</td></tr>{% endfor %}</tbody></table></div>
+</section>

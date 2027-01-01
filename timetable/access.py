@@ -1,7 +1,8 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
-from django.contrib.auth.signals import user_logged_in
+from django.contrib.auth.signals import user_logged_in, user_logged_out
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db.models import F
 from django.db.models.signals import pre_save
@@ -12,7 +13,7 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 
-from .models import AccountState
+from .models import AccountState, Activity, ApiKey
 
 ACCESS_FIELDS = ("is_active", "is_staff", "is_superuser", "password")
 
@@ -28,6 +29,7 @@ def revoke_changed_access(sender, instance, update_fields, raw, **kwargs):
         if not update_fields or k in update_fields
     ):
         Token.objects.filter(user=instance).delete()
+        ApiKey.objects.filter(user=instance, revoked__isnull=True).update(revoked=timezone.now())
         state, _ = AccountState.objects.get_or_create(user=instance)
         AccountState.objects.filter(pk=state.pk).update(generation=F("generation") + 1)
 
@@ -39,6 +41,13 @@ def generation(user):
 @receiver(user_logged_in)
 def remember_generation(sender, request, user, **kwargs):
     request.session["generation"] = generation(user)
+    Activity.objects.create(actor=user.username, message="Logowanie", service=True)
+
+
+@receiver(user_logged_out)
+def log_logout(sender, user, **kwargs):
+    if user:
+        Activity.objects.create(actor=user.username, message="Wylogowanie", service=True)
 
 
 def current_staff(request):
@@ -51,7 +60,7 @@ def current_staff(request):
 
 
 def manages(user):
-    return user.is_staff and user.has_perm("timetable.manage_accounts")
+    return user.is_active and user.is_staff
 
 
 class SessionGuard:
@@ -64,7 +73,25 @@ class SessionGuard:
         ):
             request.session.flush()
             return JsonResponse({"detail": "Sesja wygasła. Odśwież stronę."}, status=403)
+        if (
+            not request.user.is_authenticated
+            and request.path_info not in ("/login/", "/healthz/")
+            and not request.path_info.startswith("/api/")
+        ):
+            return redirect_to_login(request.get_full_path())
         response = self.get_response(request)
+        if request.user.is_authenticated and response.status_code in (403, 409, 500):
+            from django.db import DatabaseError
+
+            try:
+                route = getattr(request.resolver_match, "url_name", None) or "—"
+                Activity.objects.create(
+                    actor=request.user.username,
+                    service=True,
+                    message=f"HTTP {response.status_code} · {request.method} · {route}",
+                )
+            except DatabaseError:
+                pass
         if request.user.is_authenticated or request.path.startswith("/api/"):
             response["Cache-Control"] = "private, no-store"
         return response
@@ -72,6 +99,21 @@ class SessionGuard:
 
 class StaffToken(TokenAuthentication):
     def authenticate_credentials(self, key):
+        if key.startswith("uco_"):
+            token = (
+                ApiKey.objects.select_related("user")
+                .filter(
+                    digest=ApiKey.hash_key(key),
+                    revoked__isnull=True,
+                    expires__gt=timezone.now(),
+                    user__is_staff=True,
+                    user__is_active=True,
+                )
+                .first()
+            )
+            if not token:
+                raise AuthenticationFailed("Nieprawidłowy lub wygasły klucz API.")
+            return token.user, token
         user, token = super().authenticate_credentials(key)
         if not user.is_staff or token.created + timedelta(hours=24) <= timezone.now():
             raise AuthenticationFailed("Token wygasł lub został odwołany.")

@@ -22,6 +22,11 @@ function watchForm(form) {
     form.addEventListener("input", () => dirty = true);
     if (!modal.contains(form)) form.addEventListener("submit", () => dirty = false);
     if (!form.hasAttribute("data-preview")) return;
+    for (const input of all('input[type="time"]',form)) {
+        if (input.showPicker) input.addEventListener("click", event => {
+            if (event.isTrusted && event.detail && navigator.userActivation?.isActive) input.showPicker();
+        });
+    }
     const save = one('[type="submit"]', form);
     const feedback = one("#feedback", form);
     const retry = one("#retry", form);
@@ -130,20 +135,57 @@ document.addEventListener("click", e => {
     } else if (link?.hasAttribute("data-close") && modal.open) {
         e.preventDefault();
         closeDialog();
-    } else if (e.target.matches(".day") && one("#add")) {
-        const day = e.target;
-        const url = new URL(one("#add").href);
-        const minutes = Number(day.dataset.start)*60 + Math.floor(e.offsetY/30)*30;
-        const clock = n => [Math.floor(n/60),n%60].map(x => String(x).padStart(2,"0")).join(":");
-        url.searchParams.set("weekday",day.dataset.day);
-        url.searchParams.set("start_time",clock(minutes));
-        url.searchParams.set("end_time",clock(Math.min(1439,minutes+90)));
-        openDialog(url);
     } else if (link && grid && dirty) {
         e.preventDefault();
         leave(link.href);
     }
 });
+const clock = n => [Math.floor(n/60),n%60].map(x => String(x).padStart(2,"0")).join(":");
+const highlight = document.createElement("div");
+highlight.className = "selection";
+modal.addEventListener("close", () => highlight.remove());
+if (one("#add")) for (const day of all(".day")) {
+    day.addEventListener("pointerdown", e => {
+        if (e.target !== day || e.button !== 0 || !e.isPrimary || modal.open) return;
+        const origin = Number(day.dataset.start)*60;
+        const offset = event => Math.max(0, Math.min(day.clientHeight, event.clientY-day.getBoundingClientRect().top));
+        const anchor = Math.min(1425, Math.floor(Math.round(offset(e))/15)*15 + origin);
+        let start, end;
+        function update(event) {
+            if (event.pointerId !== e.pointerId) return;
+            const edge = Math.min(1439, origin+Math.round(offset(event)/15)*15);
+            if (Math.abs(event.clientY-e.clientY) < 6 || edge === anchor) {
+                start = Math.min(anchor, 1439-90);
+                end = start+90;
+            } else {
+                start = Math.min(anchor,edge);
+                end = Math.max(anchor,edge);
+            }
+            highlight.style.top = (start-origin)+"px";
+            highlight.style.height = (end-start)+"px";
+            highlight.textContent = clock(start)+"–"+clock(end);
+        }
+        day.setPointerCapture(e.pointerId);
+        day.append(highlight);
+        update(e);
+        day.onpointermove = update;
+        day.onlostpointercapture = event => {
+            if (event.pointerId !== e.pointerId) return;
+            if (day.onpointerup) highlight.remove();
+            day.onpointermove = day.onpointerup = null;
+        };
+        day.onpointerup = event => {
+            if (event.pointerId !== e.pointerId) return;
+            update(event);
+            day.onpointerup = null;
+            const url = new URL(one("#add").href);
+            url.searchParams.set("weekday",day.dataset.day);
+            url.searchParams.set("start_time",clock(start));
+            url.searchParams.set("end_time",clock(end));
+            openDialog(url);
+        };
+    });
+}
 function leave(url) {
     const dialog = one("#leave");
     dialog.returnValue = "";

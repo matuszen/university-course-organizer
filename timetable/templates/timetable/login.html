@@ -1,1 +1,10 @@
-{% extends 'timetable/base.html' %}{% block content %}<h1 class="h3">Logowanie</h1><p>Zmiany w planie wymagają konta administratora.</p><form method="post" class="card card-body">{% csrf_token %}{% include 'timetable/fields.html' %}<input type="hidden" name="next" value="{{ next }}"><div><button class="btn btn-primary">Zaloguj się</button></div></form>{% endblock %}
+{% extends 'timetable/base.html' %}{% load static %}
+{% block content %}
+<section class="login">
+<form method="post" class="panel p-4 d-grid gap-3">
+<div class="brand"><img width="34" height="34" alt="" src="{% static 'uco/calendar.svg' %}"> Organizer zajęć</div>
+<h1 class="h3">Logowanie</h1>
+{% csrf_token %}{% include 'timetable/fields.html' %}
+<input type="hidden" name="next" value="{{ next }}">
+<button class="btn btn-primary">Zaloguj się</button>
+</form></section>{% endblock %}

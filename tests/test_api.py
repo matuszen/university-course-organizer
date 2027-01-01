@@ -11,11 +11,11 @@ pytestmark = pytest.mark.django_db
 URL = "/api/v1/classes/"
 
 
-def test_public_read_and_staff_write(client, admin, payload):
+def test_private_read_and_staff_write(client, admin, payload):
     response = admin.post(URL, payload)
     assert response.status_code == 201
-    assert client.get(URL).data["count"] == 1
-    assert client.get(f"{URL}{response.data['id']}/").status_code == 200
+    assert client.get(URL).status_code == 401
+    assert client.get(f"{URL}{response.data['id']}/").status_code == 401
     assert client.post(URL, payload).status_code == 401
 
 
@@ -111,8 +111,8 @@ def test_resource_crud(admin, client, resource, body):
     detail = f"{url}{created.data['id']}/"
     assert admin.put(detail, {**body, "version": 1}).status_code == 200
     assert admin.patch(detail, {"version": 2}).status_code == 200
-    assert client.get(url).data["count"] == 1
-    assert client.get(detail).status_code == 200
+    assert admin.get(url).data["count"] == 1
+    assert admin.get(detail).status_code == 200
     assert client.delete(detail).status_code == 401
 
 

@@ -7,6 +7,7 @@ from django.http import JsonResponse
 from rest_framework.exceptions import APIException, ValidationError
 
 from .access import current_staff
+from .dashboard import changed
 from .models import Lecturer
 from .services import ScheduleConflict, check_version, save_resource, validate_schedule
 
@@ -56,6 +57,7 @@ def batch(request, serializer):
                 current = None
                 positions[item.pk] = index
                 if row.get("delete"):
+                    changed(request.user, item, "Usunięto")
                     item.delete()
                 else:
                     model.objects.filter(pk=item.pk).update(**{key: uuid4().hex})
@@ -65,7 +67,8 @@ def batch(request, serializer):
                     continue
                 obj = serializer(items.get(row.get("id")), data=row)
                 obj.is_valid(raise_exception=True)
-                save_resource(obj, terms)
+                saved = save_resource(obj, terms)
+                changed(request.user, saved, "Edytowano" if row.get("id") else "Dodano")
             if terms:
                 validate_schedule(semester_ids=terms)
     except ProtectedError:

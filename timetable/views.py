@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .access import StaffToken
+from .dashboard import changed, record
 from .models import ClassSession, Lecturer, Room, Semester, StudentGroup, Subject
 from .serializers import (
     ClassFilterSerializer,
@@ -29,7 +30,7 @@ class ResourceViewSet(viewsets.ModelViewSet):
         data = request.data
         with transaction.atomic():
             if request.auth:
-                request.user, request.auth = StaffToken().authenticate_credentials(request.auth.key)
+                request.user, request.auth = StaffToken().authenticate(request)
             else:
                 request.user = User.objects.get(pk=request.user.pk)
             if not request.user.is_staff or not request.user.is_active:
@@ -59,13 +60,15 @@ class ResourceViewSet(viewsets.ModelViewSet):
         return self._write(super().destroy, request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        save_resource(serializer)
+        operation = "Edytowano" if serializer.instance else "Dodano"
+        changed(self.request.user, save_resource(serializer), operation)
 
     def perform_update(self, serializer):
         self.perform_create(serializer)
 
     def perform_destroy(self, instance):
         try:
+            changed(self.request.user, instance, "Usunięto")
             instance.delete()
         except ProtectedError as exc:
             raise ScheduleConflict("Ten wpis jest używany przez zajęcia w planie.") from exc
@@ -121,6 +124,7 @@ class ClassSessionViewSet(ResourceViewSet):
 
 class IssueToken(ObtainAuthToken):
     authentication_classes = []
+    permission_classes = []
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -133,4 +137,6 @@ class IssueToken(ObtainAuthToken):
                 return Response({"detail": "Wymagane konto administratora."}, status=403)
             Token.objects.filter(user=user).delete()
             token = Token.objects.create(user=user)
+
+            record(user, "Wydano token API · 24 h")
         return Response({"token": token.key, "expires_in": 86400})

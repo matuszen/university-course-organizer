@@ -9,7 +9,14 @@ Adres bazowy to `/api/v1/`. Żądania zapisu przyjmują JSON. Odpowiedzi są w J
 `token` i `expires_in` (86400 sekund). Kolejne wydanie odwołuje poprzedni token.
 Zwykłe konto otrzymuje 403. Zmiana hasła, roli albo aktywności w panelu
 unieważnia wcześniejsze tokeny i sesje. Wylogowanie dotyczy jednej sesji.
-Własny token odwołasz w Zarządzaniu w sekcji Dostęp do API.
+Odczyt zasobów, w tym wyszukiwanie wolnych sal, również wymaga tokenu.
+
+W zakładce „Tokeny API” administrator może utworzyć wiele niezależnych kluczy.
+Wybiera nazwę, odczyt lub odczyt z zapisem i przyszłą datę z godziną w strefie
+Europe/Warsaw. Domyślna ważność wynosi 30 dni. Pełny klucz pojawia się raz,
+w bazie pozostaje jego skrót. Klucz tylko do odczytu zwraca 403 przy zapisie.
+Wydanie tokenu przez API rotuje wyłącznie token 24-godzinny. Oba rodzaje
+można odwołać w tej samej zakładce.
 
 ```sh
 curl -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
@@ -28,8 +35,7 @@ Udany zapis podnosi wersję o jeden. Brak lub niezgodność wersji daje 409
 z `detail` i `current` zawierającym bieżący rekord. Przed ponowieniem porównaj zmiany.
 Usunięty obiekt zwraca 404. Te zasady dotyczą wszystkich sześciu zasobów.
 
-Lista i szczegóły prowadzących bez tokenu administratora pomijają `email`.
-Pozostają `id`, `version`, `first_name` i `last_name`.
+Klucze administratora uwzględniają `email` prowadzącego także przy samym odczycie.
 
 ## Zasoby
 
@@ -85,7 +91,7 @@ Uwzględniane są także kolidujące zajęcia z innych semestrów o wspólnych d
 | Kod | Znaczenie |
 | --- | --- |
 | `400` | niepoprawne lub brakujące dane |
-| `401` | brak prawidłowego tokenu przy zapisie |
+| `401` | brak prawidłowego tokenu przy odczycie lub zapisie |
 | `403` | konto ma za małe uprawnienia |
 | `404` | brak wskazanego zasobu |
 | `409` | nieaktualna wersja, kolizja albo próba usunięcia używanego wpisu |

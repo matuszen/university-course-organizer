@@ -1,0 +1,10 @@
+<h2 class="heading">Moje tokeny API</h2>
+{% if secret %}<div class="alert alert-success" role="status">Skopiuj klucz teraz. Zobaczysz go tylko raz.<code class="d-block text-break user-select-all mt-2">{{ secret }}</code></div>{% endif %}
+<form method="post" class="panel bar p-3 mb-4 align-items-end">{% csrf_token %}{% include 'timetable/fields.html' %}
+<button class="btn btn-primary">Utwórz klucz</button></form>
+<div class="panel scroll"><table><thead><tr><th>Nazwa</th><th>Uprawnienia</th><th>Wygasa</th><th>Stan</th></tr></thead><tbody>
+{% if legacy_expiry %}<tr><td>API · 24 h</td><td>Odczyt i zapis</td><td>{{ legacy_expiry|date:"d.m.Y H:i" }}</td><td><form method="post">{% csrf_token %}<button class="btn btn-outline-danger" name="revoke" value="legacy">Odwołaj</button></form></td></tr>{% endif %}
+{% for key in page %}<tr><td>{{ key.name }}</td><td>{{ key.get_scope_display }}</td><td>{{ key.expires|date:"d.m.Y H:i" }}</td><td>
+{% if key.revoked %}Odwołany{% elif key.expires <= now %}Wygasł{% else %}<form method="post">{% csrf_token %}<button class="btn btn-outline-danger" name="revoke" value="{{ key.pk }}">Odwołaj</button></form>{% endif %}</td></tr>
+{% empty %}{% if not legacy_expiry %}<tr><td colspan="4">Nie masz jeszcze kluczy API.</td></tr>{% endif %}{% endfor %}
+</tbody></table></div>
