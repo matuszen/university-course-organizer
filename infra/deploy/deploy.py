@@ -101,6 +101,7 @@ def check():
             raise RuntimeError("Container name in use")
     else:
         with socket.socket() as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("127.0.0.1", PORT))
     return host
 
@@ -139,6 +140,10 @@ def probe(host):
             ("/api/v1/semesters/", b'"results"'),
         ):
             req = Request(base + path)
+            req.add_header(
+                "User-Agent",
+                "University-Course-Organizer/1.0 (+https://github.com/matuszen/university-course-organizer)",
+            )
             if base.startswith("http:"):
                 req.add_header("Host", host)
                 req.add_header("X-Forwarded-Proto", "https")

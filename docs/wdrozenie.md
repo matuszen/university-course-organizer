@@ -110,3 +110,25 @@ po 03:10 czasu serwera usługa wykonuje kopię SQLite, wysyła ją z metadanymi
 wydania, przywraca do katalogu tymczasowego i sprawdza integralność.
 Kontroluj błędy timerów i retencję u dostawcy. Okresowo wykonuj próbę
 odtworzenia na niezależnym hoście z właściwym digestem i bez ruchu publicznego.
+
+## Proxy Mikrusa i obsługa kolejki
+
+Dla dynamicznej subdomeny `<serwer>-<port>.mikrus.cloud` TLS kończy się
+na proxy operatora. Nginx przyjmuje ruch na dedykowanym porcie IPv6 wyłącznie
+z adresu proxy dopuszczonego w zaporze. Wymaga zgodnego hosta, przekierowuje
+HTTP kodem 308, a do kontenera wysyła protokół HTTPS oraz adres klienta
+z nadpisanego przez proxy nagłówka Cloudflare. Przed zmianą dostawcy
+lub jego adresu ponownie sprawdź reguły i pochodzenie nagłówków. Po zmianie
+reguł zapory zweryfikuj licznik wejść dla Organizera.
+
+Sondy wysyłają nazwę aplikacji i adres projektu w User-Agent. Domyślne
+żądania urllib mogą otrzymać od Cloudflare 403. Kontrola dostępności
+portu pozwala ponownie wykorzystać adres po zamknięciu połączeń TCP.
+Jeśli synchronizacja panelu zakończyła się sukcesem, sprawdź też
+`git -C /opt/uco-src rev-parse HEAD`, `/var/lib/uco/current` oraz dziennik
+usługi. Sam sukces hooka oznacza przyjęcie zgłoszenia do kolejki.
+
+Jeśli docelowy magazyn zdalny nie jest jeszcze dostępny, można użyć
+osobnego lokalnego repozytorium restic w `/var/lib/uco/restic` z kluczem
+poza katalogiem danych. Taka kopia nie chroni przed utratą VPS. Po uzgodnieniu
+magazynu zdalnego skonfiguruj go zgodnie z poprzednią sekcją i powtórz próbę.
