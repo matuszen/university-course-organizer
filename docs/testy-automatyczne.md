@@ -76,3 +76,7 @@ zestaw demonstracyjny z 12 zajęciami. Używa osobnego wolumenu i portu na
 loopback. Po migracji wymusza uszkodzenie testowej bazy, przywraca kopię,
 sprawdza poprzedni obraz i ponownie uruchamia nowy obraz z profilem produkcyjnym.
 Żądania lokalne symulują nagłówki za proxy. Publiczny TLS wymaga odrębnej próby.
+
+Zadanie kontroli kodu i testów używa `ubuntu-slim`. Budowa, skanowanie
+oraz uruchomienie kontenera pozostają na `ubuntu-latest` ze względu na
+wymagany silnik Docker.

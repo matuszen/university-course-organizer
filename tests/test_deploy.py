@@ -96,3 +96,45 @@ def test_rollback_restores_previous_database(local, monkeypatch):
     assert not deploy.PAUSE.exists() and deploy.read(deploy.CURRENT) == old
     with pytest.raises(RuntimeError, match="maintenance"):
         deploy.rollback("example.org")
+
+
+def test_probe_identifies_application(monkeypatch):
+    from unittest.mock import MagicMock
+
+    urls = []
+
+    def fetch(request, timeout):
+        assert request.get_header("User-agent").startswith("University-Course-Organizer/")
+        urls.append(request.full_url)
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.url = request.full_url
+        response.read.return_value = b'"ok" Plan zaj .lesson Bootstrap "results"'
+        return response
+
+    monkeypatch.setattr(deploy, "urlopen", fetch)
+    deploy.probe("example.org")
+    assert len(urls) == 10
+    assert "https://example.org/healthz/" in urls
+    assert "http://127.0.0.1:18240/healthz/" in urls
+
+
+@pytest.mark.parametrize("branch", ["", "main"])
+def test_panel_checkout_requires_github_main(monkeypatch, branch):
+    sha = "a" * 40
+    remote = Mock(
+        side_effect=[
+            branch,
+            sha,
+            f"{sha}\trefs/heads/main",
+            branch,
+            "b" * 40,
+            f"{sha}\trefs/heads/main",
+        ]
+    )
+    monkeypatch.setattr(deploy, "run", remote)
+    assert deploy.head() == sha
+    assert remote.call_args.args[-1] == "refs/heads/main"
+    with pytest.raises(RuntimeError, match="GitHub main"):
+        deploy.head()
