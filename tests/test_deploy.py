@@ -138,3 +138,29 @@ def test_panel_checkout_requires_github_main(monkeypatch, branch):
     assert remote.call_args.args[-1] == "refs/heads/main"
     with pytest.raises(RuntimeError, match="GitHub main"):
         deploy.head()
+
+
+def test_worker_retries_immediately_after_publication(local, monkeypatch):
+    sha = "a" * 40
+    ref = deploy.IMAGE + "@sha256:" + "f" * 64
+    deploy.run.side_effect = [
+        subprocess.CalledProcessError(1, "docker"),
+        "",
+        json.dumps([ref]),
+        sha,
+    ]
+
+    def wait(seconds):
+        assert seconds == 5
+        assert deploy.PENDING.exists()
+        assert not deploy.stop.called
+        with (deploy.ROOT / "deploy.lock").open("a") as stream:
+            deploy.fcntl.flock(stream, deploy.fcntl.LOCK_EX | deploy.fcntl.LOCK_NB)
+
+    sleep = Mock(side_effect=wait)
+    monkeypatch.setattr(deploy.time, "sleep", sleep)
+    deploy.main("--apply")
+    sleep.assert_called_once_with(5)
+    assert deploy.start.call_count == 1 and not deploy.PENDING.exists()
+    deploy.main("--apply")
+    assert deploy.start.call_count == 1

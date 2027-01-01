@@ -315,7 +315,18 @@ def finish(job):
             PENDING.unlink()
 
 
+def process_pending():
+    # Podczas oczekiwania na publikację nie blokujemy kopii ani nowszego zgłoszenia.
+    while PENDING.exists():
+        with lock("deploy.lock"):
+            apply()
+        if PENDING.exists():
+            time.sleep(5)
+
+
 def main(mode):
+    if mode == "--apply":
+        return process_pending()
     if mode == "--enqueue":
         return enqueue()
     with lock("deploy.lock"):
@@ -323,8 +334,6 @@ def main(mode):
             check()
             run("docker", "manifest", "inspect", f"{IMAGE}:{head()}")
             print("Preflight passed")
-        elif mode == "--apply":
-            apply()
         elif mode == "--rollback":
             rollback(check())
         elif mode == "--backup":

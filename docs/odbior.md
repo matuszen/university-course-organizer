@@ -25,8 +25,8 @@ i [LukasZaw](https://github.com/matuszen/university-course-organizer/commits/mai
 W chwili kontroli w historii main był widoczny wkład pierwszego konta.
 Wkład drugiego autora wymaga odrębnej zmiany z jego konta.
 
-Na VPS sprawdzono dostęp SSH, zasoby i nasłuchujące porty. Do odbioru na
-serwerze pozostają domena, publiczny TLS, osobna synchronizacja w panelu,
-uruchomienie usług, zgodność SHA i digestu, odtworzenie kopii spoza VPS oraz
-sprawdzenie pozostałych usług po wdrożeniu. Procedura jest w
-[instrukcji operatora](wdrozenie.md).
+Na Mikrusie potwierdzono synchronizację GitHub Deploy po zmianie main,
+publiczne HTTPS, zgodność SHA i digestu z GHCR, logowanie i wylogowanie
+oraz zachowanie planu po wymianie kontenera. Zaszyfrowaną kopię ze Strychu
+odtworzono poza VPS. SQLite potwierdził integralność bazy, 12 zajęć
+i jedno konto personelu. Szczegóły zawiera [instrukcja operatora](wdrozenie.md).

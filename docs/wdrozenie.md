@@ -77,9 +77,14 @@ Porównaj SHA z GitHub i digest z GHCR. Sprawdź logowanie, formularz
 i wylogowanie po HTTPS. Włącz `systemctl enable --now uco-deploy.timer`
 i zmień komendę panelu na `/usr/local/lib/uco/deploy.sh --enqueue`.
 Hook atomowo aktualizuje oczekiwany SHA i uruchamia usługę bez oczekiwania.
-Timer ponawia pobieranie co minutę przez maksymalnie 30 minut. Usługa
+Usługa od razu próbuje pobrać obraz. Po nieudanej próbie czeka pięć sekund
+i sprawdza aktualne zgłoszenie ponownie. W czasie oczekiwania zwalnia
+blokadę wdrożenia. Limit oczekiwania na publikację wynosi 30 minut.
+Minutowy timer wznawia obsługę kolejki m.in. po restarcie VPS. Polecenie
 `--apply` pod blokadą sprawdza etykietę rewizji, HEAD i kolejkę, a następnie
-uruchamia obraz po digescie. Ponowienie zdrowej wersji pomija restart.
+uruchamia obraz po digescie. Obecny kontener obsługuje ruch podczas
+budowy, skanowania i pobierania obrazu. Po publikacji dolicz czas
+transferu, kopii, migracji i sond. Ponowienie zdrowej wersji pomija restart.
 Po błędzie CI lub przekroczeniu czasu sprawdź log i ponów `--enqueue`
 po usunięciu przyczyny. Sprawdź także stan dotychczasowych usług VPS.
 
