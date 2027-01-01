@@ -1,17 +1,49 @@
-{% extends 'timetable/base.html' %}{% block content %}
-<h1 class="h3">Plan zajęć</h1>
+{% extends 'timetable/base.html' %}
+{% block content %}
+<div class="bar mb-3">
+<h1 class="me-auto">Plan zajęć</h1>
+<a class="btn btn-outline-secondary" href="{% url 'available-rooms' %}?{{ query }}">Sprawdź wolne sale</a>
+{% if user.is_staff %}<a class="btn btn-primary" href="{% url 'class-create' %}?{{ query }}">+ Dodaj zajęcia</a>{% endif %}
+</div>
 {% if saved %}<p class="alert alert-success" role="status">Zmiany zostały zapisane.</p>{% endif %}
 {% if has_semesters %}
-<form method="get" class="card card-body mb-3">{% include 'timetable/fields.html' %}<div><button class="btn btn-primary">Pokaż</button> <a class="btn btn-outline-secondary" href="{% url 'plan' %}">Wyczyść filtry</a></div></form>
-<div class="d-flex flex-wrap gap-3 mb-3"><a href="{% url 'available-rooms' %}?{{ query }}">Sprawdź wolne sale</a>
-{% if user.is_staff %}<a href="{% url 'class-create' %}?semester={{ semester_id }}">Dodaj zajęcia</a>{% endif %}</div>
-{% for day, title in days %}{% for session in sessions %}{% if session.weekday == day %}
-{% ifchanged session.weekday %}<h2 class="h4 mt-4">{{ title }}</h2>{% endifchanged %}
-<article class="card card-body mb-2"><div class="d-flex flex-wrap justify-content-between gap-2">
-<div><strong>{{ session.start_time|time:'H:i' }}–{{ session.end_time|time:'H:i' }} · {{ session.subject.name }}</strong>
-<div>Sala {{ session.room.name }} · Grupa {{ session.group.name }}</div><div>{{ session.lecturer.first_name }} {{ session.lecturer.last_name }}</div><small>{{ session.semester.name }}</small></div>
-{% if user.is_staff %}<div><a href="{% url 'class-edit' session.pk %}">Edytuj</a> · <a href="{% url 'class-delete' session.pk %}">Usuń</a></div>{% endif %}
-</div></article>{% endif %}{% endfor %}{% endfor %}
-{% if not sessions and form.is_valid %}<p>Brak zajęć dla wybranych filtrów.</p>{% endif %}
-{% else %}<p>Brak semestrów.</p>{% if user.is_staff %}<p>Przygotuj dane przez API lub polecenie seed_demo.</p>{% endif %}{% endif %}
+<details class="filters" open>
+<summary>Filtry planu</summary>
+<form method="get" class="filter-grid">
+{% if week %}<input type="hidden" name="view" value="week">{% endif %}
+{% include 'timetable/fields.html' %}
+<button class="btn btn-primary">Pokaż</button>
+<a class="btn btn-link" href="/">Wyczyść filtry</a>
+</form>
+</details>
+{% if not form.errors %}<script>
+if (matchMedia('(max-width: 700px)').matches) document.querySelector('.filters').open = false;
+</script>{% endif %}
+<div class="bar my-4"><strong class="me-auto">Liczba zajęć · {{ sessions|length }}</strong>
+<div class="toggle">
+{% if week %}<a href="?{{ switch }}">Lista</a><span>Tydzień</span>
+{% else %}<span>Lista</span><a href="?{{ switch }}">Tydzień</a>{% endif %}
+</div></div>
+{% if sessions %}
+<div class="{% if week %}week{% else %}agenda{% endif %}">
+{% for title, items in days %}{% if items or week %}
+<section><h2>{{ title }}</h2>
+{% for session in items %}
+<article class="lesson">
+<strong class="hours">{{ session.start_time|time:'H:i' }}–{{ session.end_time|time:'H:i' }}</strong>
+<div><a class="subject" href="{% url 'class-detail' session.pk %}?{{ query }}">{{ session.subject.name }}</a>
+<small>{{ session.lecturer.first_name }} {{ session.lecturer.last_name }}</small></div>
+<div><b class="room">Sala {{ session.room.name }}</b><small>Grupa {{ session.group.name }}</small></div>
+<small>{{ session.semester.name }}</small>
+{% if user.is_staff %}<div class="bar">
+<a href="{% url 'class-edit' session.pk %}?{{ query }}">Edytuj</a>
+<a class="text-danger" href="{% url 'class-delete' session.pk %}?{{ query }}">Usuń</a>
+</div>{% endif %}
+</article>
+{% empty %}<p>Bez zajęć</p>{% endfor %}
+</section>
+{% endif %}{% endfor %}
+</div>
+{% elif form.is_valid %}<p class="card card-body">Brak zajęć dla wybranych filtrów.</p>{% endif %}
+{% else %}<p>Brak semestrów.</p>{% if user.is_staff %}<a href="{% url 'manage-new' 'semesters' %}">Dodaj pierwszy semestr</a>{% endif %}{% endif %}
 {% endblock %}

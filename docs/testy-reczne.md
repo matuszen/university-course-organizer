@@ -87,3 +87,26 @@ Daty semestrów i równoczesne rezerwacje są sprawdzane w testach automatycznyc
 5. Spróbuj dodać kolidujące zajęcia. Sprawdź komunikat i zachowanie danych formularza.
 6. Otwórz potwierdzenie usunięcia, anuluj, a następnie potwierdź usunięcie.
 7. Sprawdź logowanie, wylogowanie i układ na telefonie oraz komputerze.
+
+## Odbiór dwóch ról
+
+Na lokalnej bazie przygotuj zwykłe konto bez uprawnień personelu.
+Wybierz osobne hasło przy drugim poleceniu.
+
+```sh
+uv run python manage.py shell -c 'from django.contrib.auth import get_user_model; get_user_model().objects.get_or_create(username="student")'
+uv run python manage.py changepassword student
+```
+
+1. Na 360 i 1280 px przejdź klawiaturą przez filtry, listę, tydzień, szczegóły
+   i powrót. Oczekuj widocznego fokusu oraz tych samych filtrów po powrocie.
+2. Jako student sprawdź odczyt i odpowiedź 403 na `/manage/` oraz
+   `/classes/new/`. Wyloguj się. Z tokenem studenta powtórz POST sali i sprawdź 403.
+3. Na pustej bazie z administratorem dodaj semestr, przedmiot, dwie grupy,
+   dwie sale i dwóch prowadzących w Zarządzaniu. Utwórz termin w poniedziałek.
+4. W tym samym czasie powtórz zapis, pozostawiając kolejno tylko wspólną salę,
+   tylko prowadzącego i tylko grupę. Sprawdź link, zasób i godziny w każdym
+   błędzie. Po zmianie wszystkich trzech zasobów zapisz równoległy termin.
+5. Z wyszukiwarki wybierz wolną salę w innym dniu, sprawdź wartości formularza,
+   zapisz, zmień godziny i potwierdź usunięcie. Próba usunięcia używanej sali
+   powinna pozostawić salę i zajęcia w bazie.

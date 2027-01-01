@@ -1,5 +1,8 @@
 import os
+import re
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
@@ -7,6 +10,7 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "local-development-only-change-
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
 INSTALLED_APPS = [
     "django.contrib.sessions",
+    "django.contrib.staticfiles",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "rest_framework",
@@ -15,6 +19,9 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "timetable.guard.WriteGuard",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -62,3 +69,27 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 100,
 }
+
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+WHITENOISE_USE_FINDERS = not STATIC_ROOT.exists()
+
+PRODUCTION = os.environ.get("DJANGO_ENV", "local") == "production"
+TRUST_PROXY = os.environ.get("DJANGO_TRUST_PROXY") == "1"
+MAINTENANCE_FILE = Path("/data/maintenance") if PRODUCTION else None
+if TRUST_PROXY:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+if PRODUCTION:
+    DEBUG = False
+    if (
+        len(SECRET_KEY) < 50
+        or len(set(SECRET_KEY)) < 10
+        or SECRET_KEY.startswith("django-insecure-")
+    ):
+        raise ImproperlyConfigured("Set a strong random DJANGO_SECRET_KEY.")
+    if len(ALLOWED_HOSTS) != 1 or not re.fullmatch(
+        r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", ALLOWED_HOSTS[0]
+    ):
+        raise ImproperlyConfigured("Set one exact production host.")
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))

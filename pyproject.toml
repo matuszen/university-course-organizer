@@ -3,7 +3,12 @@ name = "university-course-organizer"
 version = "0.1.0"
 description = "API uczelnianego planu zajęć"
 requires-python = ">=3.12,<3.13"
-dependencies = ["django>=5.2,<5.3", "djangorestframework>=3.16,<4", "gunicorn>=23,<24"]
+dependencies = [
+    "django>=5.2,<5.3",
+    "djangorestframework>=3.16,<4",
+    "gunicorn>=23,<24",
+    "whitenoise>=6.9,<7",
+]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "pytest-django>=4.11,<5", "ruff>=0.14,<1"]

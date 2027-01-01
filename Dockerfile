@@ -15,6 +15,7 @@ COPY manage.py ./
 COPY config ./config
 COPY timetable ./timetable
 COPY docker-entrypoint.sh ./
+RUN python manage.py collectstatic --noinput
 RUN addgroup -g 10001 app \
     && adduser -D -H -u 10001 -G app app \
     && mkdir /data \

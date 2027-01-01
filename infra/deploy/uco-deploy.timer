@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry pending course organizer release
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+Unit=uco-deploy.service
+
+[Install]
+WantedBy=timers.target

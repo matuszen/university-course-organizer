@@ -2,7 +2,7 @@
 
 System wspiera układanie i przeglądanie planu zajęć na uczelni. Student wyszukuje
 zajęcia grupy lub prowadzącego i sprawdza dostępność sal. Administrator układa plan
-przez API. Projekt bazuje na opisie Mateusza Nowaka i Łukasza Zawodzińskiego.
+przez formularze lub API. Projekt bazuje na opisie Mateusza Nowaka i Łukasza Zawodzińskiego.
 
 ## Pierwsza wersja
 
@@ -12,7 +12,7 @@ mają numery 1–7, od poniedziałku do niedzieli. Godziny oznaczają lokalny cz
 uczelni w strefie Europe/Warsaw. Zajęcia zaczynają się i kończą tego samego dnia.
 
 Odczyt jest publiczny. Konto Django z `is_staff=True` może zmieniać dane po
-uwierzytelnieniu tokenem. Zwykłe konto ma uprawnienia odczytu. Konta tworzy się
+uwierzytelnieniu sesją w HTML lub tokenem w API. Zwykłe konto ma uprawnienia odczytu. Konta tworzy się
 poleceniami Django. Token przekazuje się w nagłówku `Authorization`.
 
 ## Dane
@@ -46,16 +46,16 @@ funkcji porównującej przedziały. Dla MVP kontrola zmiany semestru przegląda 
 plan, co upraszcza obsługę niewielkiej bazy projektu.
 
 Zapis odbywa się w transakcji SQLite `IMMEDIATE`. Blokada zapisu jest uzyskiwana
-przed walidacją. Równoległe żądanie czeka do 20 sekund, po czym otrzymuje `503`,
+przed walidacją. Równoległe żądanie API czeka do 20 sekund, po czym otrzymuje `503`,
 jeśli blokada nadal trwa. Klient może wtedy ponowić żądanie. Wywołania ORM poza
 API wymagają jawnego użycia transakcji i `validate_schedule`, tak jak `seed_demo`.
 Baza dodatkowo kontroluje kolejność dat i godzin, zakres dni oraz klucze obce.
 
 ## Dalsze etapy
 
-Kolejne wersje mogą objąć frontend Django, wyjątki kalendarzowe i tygodnie parzyste.
+Kolejne wersje mogą objąć wyjątki kalendarzowe i tygodnie parzyste.
 Automatyczne generowanie planu i integracje z systemami uczelni wymagają osobnego
-rozszerzenia zakresu. Obecny projekt udostępnia API i bazę SQLite.
+rozszerzenia zakresu. Obecny projekt udostępnia widoki Django, API i bazę SQLite.
 
 ## Dane początkowe
 
@@ -78,3 +78,14 @@ Dokumentacja oraz komunikaty walidacji zwracane przez API są w języku polskim.
 Szablony Django i Bootstrap udostępniają publiczny plan zajęć i wyszukiwarkę
 wolnych sal. Administrator zalogowany przez sesję może zarządzać terminami.
 Formularze korzystają ze wspólnej z API logiki kolizji i dostępności sal.
+
+Plan ma układy listy i tygodnia, liczbę zajęć i filtry. Szczegóły
+`/classes/<id>/` pokazują zakres semestru i prowadzą do innych wolnych sal.
+Filtry są zachowywane w odnośnikach i przy powrocie z formularzy. Wynik
+wyszukiwania sal pozwala rozpocząć tworzenie terminu. Zapis zawsze ponownie
+sprawdza kolizje. Panel `/manage/` umożliwia administratorowi utrzymanie
+wszystkich pięciu kategorii od pustej bazy. Usunięcie wymaga potwierdzenia POST.
+Przy blokadzie bazy formularz wyświetla prośbę o ponowienie zapisu.
+
+Import danych przykładowych pozostawia konta bez zmian. Profil produkcyjny
+opisuje [instrukcja wdrożenia](wdrozenie.md).
