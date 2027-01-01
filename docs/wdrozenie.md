@@ -10,7 +10,7 @@ Nie zmieniaj wpisu MarketSentinel ani konfiguracji n8n.
 
 ## Instalacja
 
-Wymagane są Linux, systemd, Python od 3.10, Git, Docker, Nginx oraz restic.
+Wymagane są Linux, systemd, Python od 3.10, Git, Docker, Nginx, restic, age, rsync i klient OpenSSH.
 Przygotuj osobny checkout `/opt/uco-src` z dostępem GitHub tylko do odczytu.
 Dla prywatnego pakietu użyj konta z prawem pobierania w GHCR.
 Wykonaj jako root ze sprawdzonej wersji repozytorium. Instalacja skryptów
@@ -20,7 +20,7 @@ poza checkoutem wymaga powtórzenia przy ich zmianie.
 install -d -m 700 /etc/uco /var/lib/uco /var/lib/uco/backups /usr/local/lib/uco
 install -d -m 700 -o 10001 -g 10001 /var/lib/uco/data
 install -m 700 infra/deploy/deploy.sh /usr/local/lib/uco/
-install -m 600 infra/deploy/deploy.py /usr/local/lib/uco/
+install -m 600 infra/deploy/deploy.py infra/deploy/offsite.py /usr/local/lib/uco/
 install -m 644 infra/deploy/uco-*.service infra/deploy/uco-*.timer /etc/systemd/system/
 systemctl daemon-reload
 ```
@@ -98,18 +98,70 @@ przetestuj zgodność schematu na kopii i przygotuj wydanie naprawcze.
 Odtworzenie starszej bazy wymaga osobnego uzgodnienia utraty lub przeniesienia
 późniejszych zmian. Regularnie kontroluj miejsce i archiwizuj stare wydania.
 
-## Kopie poza VPS
+## Kopie lokalne i poza VPS
 
-Przygotuj oddzielne zdalne repozytorium restic. W `/etc/uco/restic.env`
-(root, 600) ustaw `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` i dane dostępu
-wymagane przez backend. Przechowuj hasło odzyskiwania także poza VPS.
-Zainicjalizuj nowe repozytorium przez `restic init` w tym środowisku.
-Uruchom `systemctl start uco-backup.service`, sprawdź dziennik i listę
-snapshotów. Włącz `systemctl enable --now uco-backup.timer`. Codziennie
-po 03:10 czasu serwera usługa wykonuje kopię SQLite, wysyła ją z metadanymi
-wydania, przywraca do katalogu tymczasowego i sprawdza integralność.
-Kontroluj błędy timerów i retencję u dostawcy. Okresowo wykonuj próbę
-odtworzenia na niezależnym hoście z właściwym digestem i bez ruchu publicznego.
+Lokalny restic w `/var/lib/uco/restic` przechowuje SQLite i metadane wydania.
+Ustaw `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE` i `RESTIC_CACHE_DIR` w
+`/etc/uco/restic.env` (root, 600). Dla nowego repozytorium wykonaj `restic init`
+w tym środowisku. Uruchom `systemctl start uco-backup.service` i sprawdź dziennik.
+Włącz `systemctl enable --now uco-backup.timer`. Codziennie po 03:10 czasu
+serwera usługa wykonuje kopię i test odtworzenia. Przechowuj hasło restic
+także poza VPS i kontroluj zajętość dysku.
+
+### Strych Mikrusa
+
+Drugi timer `uco-offsite.timer` działa codziennie o 03:40 UTC. Po przestoju
+nadrabia opuszczone wykonanie. Usługa pod blokadą wdrożenia kopiuje SQLite
+przez backup API, konfigurację `app.env` oraz `current` z SHA i digestem.
+Zwalnia blokadę przed kompresją i transferem. Archiwum zawiera sekrety
+i dane użytkowników. Na Strych trafia wyłącznie zaszyfrowana paczka age
+i pusty znacznik potwierdzenia.
+
+1. Włącz Strych i skonfiguruj alias SSH z przypisanym kontem i zweryfikowanym
+   kluczem hosta. Na obecnym VPS dostęp zapewnia alias `ms-strych`.
+   Utwórz na Strychu osobny katalog `university-course-organizer` z prawami 700.
+   Sprawdź wspólny limit miejsca z zapasem na co najmniej osiem pełnych kopii.
+2. Na zaufanej maszynie poza VPS i repozytorium, w nowym katalogu 700,
+   wykonaj `umask 077`, `age-keygen -o identity` oraz `age-keygen -y identity`.
+   Zachowaj klucz prywatny w niezależnym bezpiecznym miejscu. Nie umieszczaj
+   go na VPS ani Strychu. Do `/etc/uco/offsite.env` na VPS (root, 600)
+   wstaw wyłącznie odbiorcę publicznego i parametry transferu.
+
+```dotenv
+UCO_RECIPIENT=<publiczny-odbiorca-age>
+UCO_DESTINATION=ms-strych:university-course-organizer/
+UCO_KEEP=7
+```
+
+3. Wykonaj `systemctl start uco-offsite.service` i sprawdź
+   `journalctl -u uco-offsite.service -n 10`. Zapisz niezależnie nazwę z wpisu
+   `Uploaded and verified`. Usługa pobiera paczkę z powrotem i porównuje
+   SHA-256. Dopiero wtedy tworzy znacznik `.age.ok` i usuwa nadmiarowe
+   potwierdzone generacje Organizera. Brak znacznika wymaga ręcznego
+   wyjaśnienia. Błąd pobierania lub sumy blokuje rotację.
+4. Po udanym odtworzeniu włącz `systemctl enable --now uco-offsite.timer`.
+   Sprawdzaj `systemctl list-timers 'uco-*'` i dziennik. Brak udanej
+   kopii przez ponad dobę wymaga sprawdzenia miejsca i połączenia oraz
+   ponowienia usługi po usunięciu przyczyny.
+
+### Odtwarzanie ze Strychu
+
+Pobierz przez rsync po zweryfikowanym SSH plik z odpowiadającym mu znacznikiem
+`.ok`. Porównaj nazwę z niezależnym zapisem z dziennika. Na maszynie
+odzyskiwania z Pythonem 3.12 i age użyj bezwzględnych ścieżek do archiwum,
+klucza i nowego katalogu poza repozytorium.
+
+```sh
+python3 -I infra/deploy/offsite.py restore "$ARCHIVE" "$IDENTITY" "$OUTPUT"
+```
+
+Narzędzie sprawdza sumę paczki, odszyfrowuje ją, weryfikuje manifest,
+sumy plików, integralność SQLite, klucze obce i obecność tabel aplikacji.
+Odmówi nadpisania istniejącego katalogu. Porównaj wydanie z GitHub i GHCR,
+sprawdź plan na kopii bez ruchu publicznego. Przed przywróceniem na VPS
+zatrzymaj wdrożenia i kontener, zabezpiecz najnowsze dane i uzgodnij
+przeniesienie późniejszych zmian. Baza wymaga właściciela 10001, pliki
+`current` i `app.env` właściciela root, wszystkie trybu 600.
 
 ## Proxy Mikrusa i obsługa kolejki
 
@@ -127,11 +179,6 @@ portu pozwala ponownie wykorzystać adres po zamknięciu połączeń TCP.
 Jeśli synchronizacja panelu zakończyła się sukcesem, sprawdź też
 `git -C /opt/uco-src rev-parse HEAD`, `/var/lib/uco/current` oraz dziennik
 usługi. Sam sukces hooka oznacza przyjęcie zgłoszenia do kolejki.
-
-Jeśli docelowy magazyn zdalny nie jest jeszcze dostępny, można użyć
-osobnego lokalnego repozytorium restic w `/var/lib/uco/restic` z kluczem
-poza katalogiem danych. Taka kopia nie chroni przed utratą VPS. Po uzgodnieniu
-magazynu zdalnego skonfiguruj go zgodnie z poprzednią sekcją i powtórz próbę.
 
 Panel Mikrusa pobiera pojedynczy commit bez lokalnej gałęzi (detached HEAD).
 Skrypt dopuszcza ten stan i lokalne `main` po porównaniu SHA z aktualną
