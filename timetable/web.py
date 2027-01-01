@@ -4,14 +4,24 @@ from django import forms
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError, transaction
-from django.http import HttpResponseRedirect
+from django.db.models.deletion import ProtectedError
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from rest_framework.exceptions import APIException
 
 from .models import ClassSession, Lecturer, Room, Semester, StudentGroup, Subject
-from .serializers import ClassSessionSerializer, TimeWindowSerializer
+from .serializers import (
+    ClassSessionSerializer,
+    GroupSerializer,
+    LecturerSerializer,
+    RoomSerializer,
+    SemesterSerializer,
+    SubjectSerializer,
+    TimeWindowSerializer,
+)
 from .services import available_rooms, save_resource
 
 DAYS = [
@@ -117,10 +127,20 @@ def errors(form, detail):
             if name == "conflicts":
                 resources = {"room": "Sala", "group": "Grupa", "lecturer": "Prowadzący"}
                 for conflict in messages:
+                    other = ClassSession.objects.select_related("room", "group", "lecturer").get(
+                        pk=conflict["class_id"]
+                    )
+                    key = conflict["resource"]
                     form.add_error(
                         None,
-                        f"{resources[conflict['resource']]} — kolizja "
-                        f"z zajęciami nr {conflict['class_id']}.",
+                        format_html(
+                            '{} {} – kolizja z <a href="{}">zajęciami {}–{}</a>.',
+                            resources[key],
+                            label(getattr(other, key)),
+                            reverse("class-detail", args=[other.pk]),
+                            other.start_time.strftime("%H:%M"),
+                            other.end_time.strftime("%H:%M"),
+                        ),
                     )
             else:
                 for message in messages if isinstance(messages, list) else [messages]:
@@ -130,7 +150,10 @@ def errors(form, detail):
 
 
 def filter_params(params):
-    return {key: params[key] for key in FilterForm.base_fields if key in params}
+    values = {key: params[key] for key in FilterForm.base_fields if key in params}
+    if params.get("view") in ("week", "list"):
+        values["view"] = params["view"]
+    return values
 
 
 def plan_url(request, **changes):
@@ -177,13 +200,27 @@ def plan(request):
             .select_related("subject", "room", "group", "lecturer", "semester")
             .order_by("weekday", "start_time", "id")
         )
+    grouped = {number: [] for number, _ in DAYS}
+    for session in sessions:
+        grouped[session.weekday].append(session)
     return render(
         request,
         "timetable/plan.html",
         {
             "form": style(form),
             "sessions": sessions,
-            "days": DAYS,
+            "days": [
+                (name, grouped[number])
+                for number, name in DAYS
+                if not params.get("weekday") or str(number) == params["weekday"]
+            ],
+            "week": params.get("view") == "week",
+            "switch": urlencode(
+                {
+                    **filter_params(params),
+                    "view": "list" if params.get("view") == "week" else "week",
+                }
+            ),
             "has_semesters": Semester.objects.exists(),
             "query": urlencode(filter_params(params)),
             "semester_id": params.get("semester", ""),
@@ -202,7 +239,15 @@ def rooms(request):
             result = available_rooms(**serializer.validated_data)
         else:
             errors(form, serializer.errors)
-    return render(request, "timetable/rooms.html", {"form": style(form), "rooms": result})
+    return render(
+        request,
+        "timetable/rooms.html",
+        {
+            "form": style(form),
+            "rooms": result,
+            "window": urlencode({key: request.GET.get(key, "") for key in WindowForm.base_fields}),
+        },
+    )
 
 
 def staff_access(user):
@@ -211,27 +256,85 @@ def staff_access(user):
     return user.is_authenticated and user.is_staff
 
 
+RESOURCES = {
+    "semesters": ("Semestry", SemesterSerializer),
+    "subjects": ("Przedmioty", SubjectSerializer),
+    "lecturers": ("Prowadzący", LecturerSerializer),
+    "rooms": ("Sale", RoomSerializer),
+    "groups": ("Grupy", GroupSerializer),
+}
+
+
+def write(request, form, serializer_type, instance, deleting=False):
+    if request.method != "POST":
+        return False
+    try:
+        with transaction.atomic():
+            if deleting:
+                instance.delete()
+            elif form.is_valid():
+                serializer = serializer_type(instance=instance, data=request.POST)
+                serializer.is_valid(raise_exception=True)
+                save_resource(serializer)
+                return serializer.instance
+            else:
+                return False
+            return True
+    except ProtectedError:
+        form.add_error(None, "Ten wpis jest używany przez zajęcia w planie.")
+    except APIException as exc:
+        errors(form, exc.detail)
+    except OperationalError as exc:
+        if "locked" not in str(exc).lower():
+            raise
+        form.add_error(None, "Baza jest zajęta. Spróbuj ponownie za chwilę.")
+    return False
+
+
+@user_passes_test(staff_access)
+def manage(request, kind="semesters", pk=None, action="list"):
+    if kind not in RESOURCES:
+        raise Http404
+    title, serializer = RESOURCES[kind]
+    model = serializer.Meta.model
+    context = {
+        "links": {k: v[0] for k, v in RESOURCES.items()},
+        "kind": kind,
+        "title": title,
+        "action": action,
+    }
+    if action == "list":
+        context["rows"] = [(item, label(item)) for item in model.objects.all()]
+    else:
+        instance = get_object_or_404(model, pk=pk) if pk is not None else None
+        deleting = action == "delete"
+        factory = forms.modelform_factory(
+            model,
+            fields=serializer.Meta.fields[1:],
+            widgets={
+                k: forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})
+                for k in ("start_date", "end_date")
+            },
+        )
+        data = request.POST if request.method == "POST" else None
+        form = forms.Form(data) if deleting else factory(data, instance=instance)
+        if write(request, form, serializer, instance, deleting):
+            return HttpResponseRedirect(reverse("manage-list", args=[kind]))
+        context.update(form=style(form), item=label(instance) if instance else "")
+    return render(request, "timetable/manage.html", context)
+
+
 @user_passes_test(staff_access)
 def edit(request, pk=None):
     instance = get_object_or_404(ClassSession, pk=pk) if pk is not None else None
+    initial = {key: request.GET[key] for key in SessionForm.base_fields if key in request.GET}
     form = SessionForm(
         request.POST if request.method == "POST" else None,
         instance=instance,
-        initial=None if instance else filter_params(request.GET),
+        initial=None if instance else initial,
     )
-    if request.method == "POST" and form.is_valid():
-        serializer = ClassSessionSerializer(instance=instance, data=request.POST)
-        try:
-            serializer.is_valid(raise_exception=True)
-            with transaction.atomic():
-                saved = save_resource(serializer)
-            return HttpResponseRedirect(plan_url(request, semester=saved.semester_id, saved=1))
-        except APIException as exc:
-            errors(form, exc.detail)
-        except OperationalError as exc:
-            if "locked" not in str(exc).lower():
-                raise
-            form.add_error(None, "Baza jest zajęta. Spróbuj ponownie za chwilę.")
+    if saved := write(request, form, ClassSessionSerializer, instance):
+        return HttpResponseRedirect(plan_url(request, semester=saved.semester_id, saved=1))
     missing = [
         title
         for model, title in [
@@ -258,10 +361,14 @@ def edit(request, pk=None):
 @user_passes_test(staff_access)
 def delete(request, pk):
     session = get_object_or_404(ClassSession.objects.select_related("subject"), pk=pk)
-    if request.method == "POST":
-        semester_id = session.semester_id
-        session.delete()
+    form = forms.Form(request.POST if request.method == "POST" else None)
+    semester_id = session.semester_id
+    if write(request, form, None, session, True):
         return HttpResponseRedirect(
             plan_url(request, semester=request.GET.get("semester", semester_id), saved=1)
         )
-    return render(request, "timetable/delete.html", {"session": session, "back": plan_url(request)})
+    return render(
+        request,
+        "timetable/delete.html",
+        {"session": session, "form": form, "back": plan_url(request)},
+    )
