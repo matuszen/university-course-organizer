@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule daily course organizer backup
+
+[Timer]
+OnCalendar=*-*-* 03:10:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
