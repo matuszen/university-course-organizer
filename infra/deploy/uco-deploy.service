@@ -1,9 +1,0 @@
-[Unit]
-Description=Deploy pending course organizer release
-After=docker.service network-online.target
-Requires=docker.service
-
-[Service]
-Type=oneshot
-TimeoutStartSec=45min
-ExecStart=/usr/local/lib/uco/deploy.sh --apply

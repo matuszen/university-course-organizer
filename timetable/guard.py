@@ -44,24 +44,21 @@ def attempts_remaining(request):
     return True
 
 
-class WriteGuard:
+class LoginRateLimit:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.method not in ("GET", "HEAD", "OPTIONS"):
-            if settings.MAINTENANCE_FILE and settings.MAINTENANCE_FILE.exists():
-                return JsonResponse({"detail": "Przerwa techniczna."}, status=503)
-            if request.path_info in ("/login/", "/api/v1/auth/token/"):
-                try:
-                    if not attempts_remaining(request):
-                        return JsonResponse(
-                            {"detail": "Zbyt wiele prób. Spróbuj za minutę."},
-                            status=429,
-                            headers={"Retry-After": "60"},
-                        )
-                except DatabaseError:
-                    return JsonResponse({"detail": "Baza jest niedostępna."}, status=503)
+        if request.method == "POST" and request.path_info in ("/login/", "/api/v1/auth/token/"):
+            try:
+                if not attempts_remaining(request):
+                    return JsonResponse(
+                        {"detail": "Zbyt wiele prób. Spróbuj za minutę."},
+                        status=429,
+                        headers={"Retry-After": "60"},
+                    )
+            except DatabaseError:
+                return JsonResponse({"detail": "Baza jest niedostępna."}, status=503)
         return self.get_response(request)
 
 

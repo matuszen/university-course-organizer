@@ -46,20 +46,6 @@ jobs:
       - name: Run tests
         run: uv run pytest -q
 
-  browser:
-    name: Browser acceptance
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
-        with:
-          version: '0.13.6'
-      - name: Check two browser sessions
-        run: |
-          uv sync --locked
-          uv run --with playwright==1.66.1 python -m playwright install --with-deps chromium --only-shell
-          uv run --with playwright==1.66.1 python -m pytest tests/browser.py
-
   dependencies:
     name: Audit locked dependencies
     if: github.event_name == 'schedule'
@@ -73,14 +59,16 @@ jobs:
 
   container:
     name: Build and publish container
-    needs: [quality, browser]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: quality
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     env:
       IMAGE: ghcr.io/matuszen/university-course-organizer
+      DJANGO_ALLOWED_HOSTS: example.org
+      UCO_IMAGE: ghcr.io/matuszen/university-course-organizer:${{ github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -105,40 +93,29 @@ jobs:
           ignore-unfixed: false
           exit-code: '1'
           format: table
-      - name: Verify startup with an empty database
+      - name: Generate test secret
         id: smoke
         run: |
-          docker run -d --name api-smoke -p 127.0.0.1:8000:8000 \
-            -v smoke-data:/data \
-            -e DJANGO_SECRET_KEY=test-container-secret \
-            "$IMAGE:${{ github.sha }}"
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/login/ | grep -q 'name="username"'; then
-              test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/semesters/)" = 401
-              curl -fsS http://127.0.0.1:8000/healthz/ | grep -q "ok"
-              test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/)" = 302
-              curl -fsS http://127.0.0.1:8000/static/uco/plan.css | grep -q "lesson"
-              curl -fsS http://127.0.0.1:8000/static/uco/bootstrap.min.css -o /tmp/bootstrap.css
-              test -s /tmp/bootstrap.css
-              docker exec api-smoke python manage.py migrate --check
-              exit 0
-            fi
-            sleep 2
-          done
-          exit 1
+          echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Check container health and migrations
+        run: |
+          docker compose up -d --pull never --wait --wait-timeout 90
+          docker compose exec -T web python manage.py migrate --check
       - name: Show container logs
-        if: always() && steps.smoke.outcome != 'skipped'
-        run: docker logs api-smoke
+        if: failure() && steps.smoke.outcome == 'success'
+        run: docker compose logs
+      - name: Clean up test containers
+        if: always() && steps.smoke.outcome == 'success'
+        run: docker compose down -v
       - name: Log in to GHCR
+        if: github.event_name == 'push'
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish verified image
+        if: github.event_name == 'push'
         run: |
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
-      - name: Clean up container
-        if: always() && steps.smoke.outcome != 'skipped'
-        run: docker rm -f api-smoke

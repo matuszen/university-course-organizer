@@ -1,61 +1,44 @@
 # Organizer zajęć
 
-Aplikacja z interfejsem i API do zarządzania tygodniowym planem zajęć uczelni. System obsługuje
-semestry, przedmioty, prowadzących, sale i grupy oraz kontroluje kolizje terminów
-przy tworzeniu i aktualizacji planu.
+Uczelniany plan zajęć z widokiem tygodnia, listą i [REST API](docs/api.md).
+Po zalogowaniu możesz filtrować plan według grupy, prowadzącego i sali.
+Administratorzy zarządzają kontami i układają plan. Przy zapisie aplikacja
+sprawdza, czy sala, grupa lub prowadzący mają już zajęcia w danym terminie.
 
-Zakres przebudowy opisują [plan zmian interfejsu i kont](docs/plan-organizera.md)
-oraz [audyt bezpieczeństwa i wydajności](docs/audyt-bezpieczenstwa.md).
+![Tygodniowy plan zajęć](docs/screenshots/plan.png)
 
-**Stos technologiczny** - Python 3.12, Django 5.2, Django REST Framework, SQLite,
-Gunicorn. Zależności są zarządzane przez uv i zapisane w `uv.lock`.
+## Wdrożenie
 
-## Środowisko lokalne
+Potrzebujesz [compose.yaml](compose.yaml), pliku `.env` z domeną i sekretem
+oraz lokalnego reverse proxy z HTTPS. Po [jednorazowej konfiguracji](docs/deploy.md)
+ta sama komenda uruchamia aplikację i aktualizuje ją do najnowszego wydania.
 
-Wymagane są Python 3.12 i uv. Polecenia wykonuje się z katalogu repozytorium.
+```sh
+docker compose up -d --wait
+```
+
+Compose pobiera obraz z GHCR. Kontener wykonuje migracje i uruchamia Gunicorn.
+Baza SQLite pozostaje w wolumenie. Przed aktualizacją wykonaj
+[kopię zapasową](docs/deploy.md#kopia-zapasowa).
+
+## Uruchomienie lokalne
+
+W katalogu projektu z Pythonem 3.12 i uv wykonaj poniższe polecenia.
+Konto administratora utwórz tylko przy pierwszym uruchomieniu.
 
 ```sh
 uv sync --locked
 uv run python manage.py migrate
-uv run python manage.py createsuperuser --username admin
+uv run python manage.py createsuperuser
 uv run python manage.py runserver
 ```
 
-API jest dostępne pod `http://127.0.0.1:8000/api/v1/`. Konto utworzone przez
-`createsuperuser` ma uprawnienia do zapisu. Uwierzytelnianie, zasoby i formaty
-żądań opisuje [kontrakt API](docs/api.md).
+Otwórz [plan zajęć](http://127.0.0.1:8000/). Dodaj semestr, a w zakładce
+„Zarządzanie” uzupełnij przedmioty, prowadzących, sale i grupy. Kliknij
+wolne miejsce w planie, aby dodać zajęcia.
 
-## Konfiguracja
-
-Konfiguracja jest odczytywana ze zmiennych środowiskowych procesu.
-`.env.example` zawiera wzór ustawień. Lokalne narzędzie uruchomieniowe musi
-załadować plik `.env` do środowiska, a Docker przyjmuje go przez `--env-file`.
-
-| Zmienna | Wartość domyślna | Znaczenie |
-| --- | --- | --- |
-| `DJANGO_DEBUG` | `0` | `1` włącza tryb debugowania |
-| `DJANGO_SECRET_KEY` | klucz deweloperski | własny losowy sekret środowiska |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | dozwolone hosty, rozdzielone przecinkami |
-| `DATABASE_PATH` | `db.sqlite3` | ścieżka bazy SQLite, w obrazie `/data/db.sqlite3` |
-
-W środowisku wdrożeniowym wymagane są własny sekret, poprawna lista hostów,
-terminacja HTTPS na reverse proxy oraz kopie zapasowe bazy.
-
-## Dane początkowe
-
-Po migracjach nowa baza ma pusty plan. Pierwszy superużytkownik tworzy
-semestr i uzupełnia słowniki w zakładce Zarządzanie. Aktualizacja istniejącej
-bazy zachowuje wpisy. Przed aktualizacją wykonaj kopię.
-
-## Uruchomienie w Dockerze
-
-Obraz zawiera aplikację, zależności wykonawcze i Gunicorn. Podczas startu wykonuje
-migracje, a następnie uruchamia serwer na porcie 8000. Baza jest zapisywana
-w wolumenie `/data`.
-
-[Instrukcja obsługi kontenera](docs/kontener.md) obejmuje budowę i uruchomienie
-obrazu, konfigurację, tworzenie kont, logi, restart oraz aktualizację
-aplikacji z zachowaniem bazy.
+Django odczytuje zmienne środowiskowe procesu. Plik `.env` wczytuje Compose.
+Lokalna baza to `db.sqlite3`. Ścieżkę możesz zmienić przez `DATABASE_PATH`.
 
 ## Kontrola jakości
 
@@ -64,35 +47,9 @@ uv run ruff check .
 uv run ruff format --check .
 uv run python manage.py check
 uv run python manage.py makemigrations --check --dry-run
-uv run pytest -q
+uv run pytest
 ```
 
-Testy korzystają z osobnej bazy SQLite. Szczegóły zawierają
-[instrukcja testów automatycznych](docs/testy-automatyczne.md)
-i [scenariusze ręczne](docs/testy-reczne.md).
+## Licencja
 
-## Interfejs przeglądarkowy
-
-Przycisk z księżycem lub słońcem w nagłówku przełącza jasny i ciemny motyw.
-Przy pierwszej wizycie strona używa ustawienia systemowego. Wybór zostaje
-w profilu przeglądarki i obowiązuje także po wylogowaniu.
-
-W nagłówku wybierz semestr. Plan otwiera tydzień, który można filtrować
-po grupie, prowadzącym i sali lub przełączyć na listę. Kliknij zajęcia, aby
-otworzyć szczegóły. Kliknięcie wolnego pola wybiera 90 minut, przeciągnięcie
-zaznacza zakres co 15 minut w jednym dniu. W formularzu możesz zmienić czas
-z dokładnością do minuty. Kolizje pojawiają się przy odpowiednich polach.
-
-Plan wymaga logowania. Każdy administrator może zarządzać innymi kontami
-poza superużytkownikami Django. W Zarządzaniu znajdziesz również własne tokeny
-API oraz kartę „Stan i historia” z rozmiarem pliku SQLite, logami i zmianami.
-Szczegóły zawiera [specyfikacja](docs/specyfikacja.md).
-
-**Zmiana kontraktu API**. Odczyt i zapis wymagają tokenu. Aktualizacja i usunięcie
-wymagają wersji rekordu. Wyszukiwanie wolnych sal pozostaje dostępne przez API.
-
-## Wdrożenie i odbiór
-
-[Instrukcja GitHub Deploy na Mikrusie](docs/wdrozenie.md) opisuje profil
-`DJANGO_ENV=production`, proxy, publikację według SHA, kopie i odzyskiwanie.
-[Protokół odbioru](docs/odbior.md) zawiera wyniki prób i zrzuty widoków.
+[MIT](LICENSE)

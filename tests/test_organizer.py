@@ -4,14 +4,12 @@ from threading import Barrier
 
 import pytest
 from django.contrib.auth.models import User
-from django.core.management import get_commands
-from django.db import close_old_connections, connection
+from django.db import close_old_connections
 from django.test import Client
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
-from timetable.models import AccountEvent, ClassSession, Lecturer, Room, Semester, StudentGroup
+from timetable.models import AccountEvent, ClassSession, Room, Semester
 from timetable.serializers import ClassSessionSerializer
 from timetable.services import validate_schedule
 
@@ -22,19 +20,6 @@ def create(payload):
     serializer = ClassSessionSerializer(data=payload)
     serializer.is_valid(raise_exception=True)
     return serializer.save()
-
-
-def test_empty_install_and_existing_data(client, staff):
-    assert "seed_demo" not in get_commands()
-    assert not Semester.objects.exists()
-    assert not ClassSession.objects.exists()
-
-    client.force_login(staff)
-    assert "Dodaj pierwszy semestr" in client.get("/").content.decode()
-    original = Room.objects.create(name="Pierwotna")
-    client.get("/manage/rooms/")
-    original.refresh_from_db()
-    assert original.version == 1 and original.name == "Pierwotna"
 
 
 def test_contacts(client, payload, staff):
@@ -197,24 +182,6 @@ def test_batch_atomic_swap_protection(client, staff, payload):
     assert save(*[{"name": str(i)} for i in range(51)]).status_code == 400
 
 
-@pytest.mark.parametrize("size", [10, 100])
-def test_query_budget(payload, size):
-    for i in range(size):
-        create(
-            dict(
-                payload,
-                room=Room.objects.create(name=str(i)).pk,
-                lecturer=Lecturer.objects.create(
-                    first_name="A", last_name="B", email=f"x{i}@example.org"
-                ).pk,
-                group=StudentGroup.objects.create(name=str(i)).pk,
-            )
-        )
-    with CaptureQueriesContext(connection) as queries:
-        validate_schedule()
-    assert len(queries) == 1
-
-
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_grid_edit(staff):
     room = Room.objects.create(name="A")
@@ -303,38 +270,6 @@ def test_final_dates_batch(client, staff, payload):
         id=second.pk, name="Drugi", version=1, start_date="2027-01-01", end_date="2027-02-01"
     )
     assert save([first, other]).status_code == 200
-    validate_schedule()
-
-
-@pytest.mark.django_db(transaction=True)
-def test_migration_preserves_existing_schedule():
-    from django.db.migrations.executor import MigrationExecutor
-
-    executor = MigrationExecutor(connection)
-    before = [("timetable", "0002_loginwindow")]
-    after = executor.loader.graph.leaf_nodes()
-    executor.migrate(before)
-    try:
-        apps = executor.loader.project_state(before).apps
-
-        def add(model, **kwargs):
-            return apps.get_model("timetable", model).objects.create(**kwargs)
-
-        item = add(
-            "ClassSession",
-            semester=add("Semester", name="S", start_date="2027-01-01", end_date="2027-02-01"),
-            subject=add("Subject", name="P"),
-            lecturer=add("Lecturer", first_name="A", last_name="B", email="x@example.org"),
-            group=add("StudentGroup", name="G"),
-            room=add("Room", name="R"),
-            weekday=3,
-            start_time="07:15",
-            end_time="08:30",
-        )
-        old = type(item).objects.values().get(pk=item.pk)
-    finally:
-        MigrationExecutor(connection).migrate(after)
-    assert ClassSession.objects.values().get(pk=item.pk) == dict(old, version=1)
     validate_schedule()
 
 

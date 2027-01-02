@@ -1,9 +1,0 @@
-[Unit]
-Description=Back up and restore-test course organizer database
-After=network-online.target
-
-[Service]
-Type=oneshot
-TimeoutStartSec=45min
-EnvironmentFile=/etc/uco/restic.env
-ExecStart=/usr/local/lib/uco/deploy.sh --backup

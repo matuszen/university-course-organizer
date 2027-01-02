@@ -1,7 +1,6 @@
 from urllib.parse import urlencode
 
 from django import forms
-from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -137,7 +136,6 @@ def header(request, forced=None, screen="Plan zajęć"):
         prefs["filters"] = {k: request.GET[k] for k in FilterForm.base_fields if request.GET.get(k)}
     if (
         request.method == "GET"
-        and not (settings.MAINTENANCE_FILE and settings.MAINTENANCE_FILE.exists())
         and selected
         and not (request.path.startswith("/classes/") and not forced)
     ):

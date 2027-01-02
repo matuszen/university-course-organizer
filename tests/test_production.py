@@ -9,11 +9,7 @@ from django.test import Client
 pytestmark = pytest.mark.django_db
 
 
-def test_readiness_and_maintenance(settings, tmp_path):
-    client = Client()
-    settings.MAINTENANCE_FILE = tmp_path / "pause"
-    settings.MAINTENANCE_FILE.touch()
-    assert client.post("/classes/new/").status_code == 503
+def test_readiness(client):
     assert client.get("/healthz/").status_code == 200
     with patch("timetable.guard.Semester.objects.exists", side_effect=OperationalError("private")):
         result = client.get("/healthz/")
@@ -29,7 +25,7 @@ def test_shared_rate_limit():
     assert client.post("/login/", REMOTE_ADDR="192.0.2.2").status_code == 200
 
 
-def test_legacy_account(settings, django_user_model):
+def test_production_rejects_default_password(settings, django_user_model):
     settings.PRODUCTION = True
     django_user_model.objects.create_user("admin", password="admin", is_staff=True)
     with pytest.raises(CommandError):

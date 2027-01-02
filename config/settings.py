@@ -20,7 +20,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "timetable.guard.WriteGuard",
+    "timetable.guard.LoginRateLimit",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
     "timetable.guard.SafeSessionMiddleware",
@@ -77,7 +77,6 @@ WHITENOISE_USE_FINDERS = os.environ.get("DJANGO_ENV") != "production"
 
 PRODUCTION = os.environ.get("DJANGO_ENV", "local") == "production"
 TRUST_PROXY = os.environ.get("DJANGO_TRUST_PROXY") == "1"
-MAINTENANCE_FILE = Path("/data/maintenance") if PRODUCTION else None
 if TRUST_PROXY:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 if PRODUCTION:
