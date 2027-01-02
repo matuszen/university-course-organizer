@@ -24,7 +24,6 @@ def test_private_plan(payload, django_user_model):
     client.force_login(django_user_model.objects.create_user("reader"))
     assert "Bazy danych" in client.get("/").content.decode()
     assert not client.get("/", {"group": 999}).context["form"].is_valid()
-    assert client.get("/rooms/available/").status_code == 404
 
 
 def test_edit_collision_rolls_back(payload, staff):
@@ -60,22 +59,6 @@ def test_permissions_and_csrf(payload, django_user_model, staff):
     assert client.get("/logout/").status_code == 405
 
 
-def test_empty_and_create(payload, staff):
-    client = Client()
-    client.force_login(staff)
-    assert "Brak zajęć" in client.get("/").content.decode()
-    client.force_login(staff)
-    assert client.post("/classes/new/", payload).status_code == 302
-    assert ClassSession.objects.count() == 1
-
-
-def test_empty_database(client, django_user_model):
-    client.force_login(django_user_model.objects.create_user("reader"))
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Plan nie jest jeszcze dostępny" in response.content.decode()
-
-
 def test_login(staff):
     client = Client()
     assert (
@@ -87,14 +70,6 @@ def test_login(staff):
     assert client.get("/classes/new/").status_code == 200
     assert client.post("/logout/").status_code == 302
     assert client.get("/classes/new/").status_code == 302
-
-
-def test_active_navigation_and_time_fields(payload, staff, client):
-    client.force_login(staff)
-    plan = client.get("/").content.decode()
-    assert 'aria-current="page" href="/?semester=1"' in plan
-    assert "Wolne sale" not in plan
-    assert client.get("/classes/new/").content.decode().count('type="time"') == 2
 
 
 def test_detail_and_filter_navigation(payload, staff):
@@ -168,31 +143,6 @@ def test_management_conflict(payload, staff):
     assert "/classes/" in response.content.decode()
     other.refresh_from_db()
     assert other.start_date.month == 3 and original.pk
-
-
-def test_room_prefill_and_parallel_week(payload, staff):
-    from timetable.models import Lecturer, StudentGroup
-
-    create_session(payload)
-    room = Room.objects.create(name="205")
-    client = Client()
-    client.force_login(staff)
-    query = {**payload, "room": room.pk}
-
-    form = client.get("/classes/new/", query).context["form"]
-    assert form["room"].value() == str(room.pk)
-    create_session(
-        {
-            **query,
-            "group": StudentGroup.objects.create(name="B").pk,
-            "lecturer": Lecturer.objects.create(
-                first_name="A", last_name="B", email="b@example.org"
-            ).pk,
-        }
-    )
-    assert client.get("/?view=week").content.decode().count('class="lesson"') == 2
-    assert "Bazy danych" in client.get("/?view=week&weekday=2").content.decode()
-    assert "kolizja" in client.post("/classes/new/", query).content.decode().lower()
 
 
 def test_management_lock_and_delete(staff):

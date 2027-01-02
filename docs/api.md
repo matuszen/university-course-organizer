@@ -114,9 +114,8 @@ zasobów. Przy usuwaniu używanego rekordu odpowiedź ma samo pole `detail`.
 
 POST na `/login/` i `/api/v1/auth/token/` ma wspólny limit 10 prób na parę adres IP i login oraz 100 prób na IP
 na minutę zegarową. Kolejne żądania zwracają 429 z nagłówkiem `Retry-After: 60`.
-Podczas wdrożenia operacje zapisu mogą zwrócić 503. Publiczne `GET /healthz/`
+Publiczne `GET /healthz/`
 sprawdza odczyt tabeli semestrów i zwraca 200 lub 503 bez szczegółów awarii.
-Limit treści za proxy wynosi 256 KiB. Proxy może zwrócić 429 wcześniej.
 
 ## Żądania interfejsu HTML
 
